@@ -12,5 +12,5 @@ class NotFoundError(ApiError):
         self,
         body: Any | None,
         headers: dict[str, str] | None = None,
-    ):
+    ) -> None:
         super().__init__(status_code=404, headers=headers, body=body)
