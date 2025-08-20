@@ -1,11 +1,12 @@
 import logging
-from unittest.mock import Mock, MagicMock, patch
+from unittest.mock import MagicMock, Mock, patch
+
 import pytest
 from opentelemetry import trace
-from opentelemetry.trace import INVALID_SPAN_ID, INVALID_TRACE_ID
 from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.trace import INVALID_SPAN_ID, INVALID_TRACE_ID
 
-from lilypad.configuration import CryptoIdGenerator, configure
+from lilypad._internal.configuration import CryptoIdGenerator, configure
 
 
 @pytest.fixture(autouse=True)
@@ -37,7 +38,7 @@ def test_generate_trace_id() -> None:
     assert all(0 < tid < 2**128 for tid in trace_ids)
 
 
-@patch("lilypad.configuration.token_bytes")
+@patch("lilypad._internal.configuration.token_bytes")
 def test_regenerate_invalid_span_id(mock_token_bytes: MagicMock) -> None:
     generator = CryptoIdGenerator()
 
@@ -51,7 +52,7 @@ def test_regenerate_invalid_span_id(mock_token_bytes: MagicMock) -> None:
     assert mock_token_bytes.call_count == 2
 
 
-@patch("lilypad.configuration.token_bytes")
+@patch("lilypad._internal.configuration.token_bytes")
 def test_regenerate_invalid_trace_id(mock_token_bytes: MagicMock) -> None:
     generator = CryptoIdGenerator()
 
@@ -106,7 +107,7 @@ def test_configure_custom_log_level() -> None:
 
 
 def test_configure_with_rich_handler() -> None:
-    with patch("lilypad.configuration.RichHandler") as mock_rich_handler:
+    with patch("lilypad._internal.configuration.RichHandler") as mock_rich_handler:
         mock_handler = Mock()
         mock_handler.level = logging.INFO
         mock_rich_handler.return_value = mock_handler

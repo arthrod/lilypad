@@ -25,7 +25,7 @@ from anthropic.types import (
 )
 from opentelemetry.semconv._incubating.attributes import gen_ai_attributes
 
-from lilypad._internal.utils import json_dumps
+from ..utils import json_dumps
 
 from . import _utils
 from .base_instrumentor import BaseInstrumentor

@@ -7,7 +7,7 @@ from opentelemetry.sdk.trace import TracerProvider
 # Export spans to the console.
 otlp_exporter = ConsoleSpanExporter()
 processor = SimpleSpanProcessor(otlp_exporter)
-provider = TracerProvider(id_generator=lilypad.configuration.CryptoIdGenerator())
+provider = TracerProvider(id_generator=lilypad.CryptoIdGenerator())
 provider.add_span_processor(processor)
 trace.set_tracer_provider(provider)
 

@@ -6,19 +6,20 @@ that support both the Fern-generated API client and OpenTelemetry exporters.
 
 from __future__ import annotations
 
-from typing import TypeAlias, TypeVar, ParamSpec
 import asyncio
-import weakref
-from functools import lru_cache
-import httpx
 import logging
+import weakref
 from collections.abc import Callable
+from functools import lru_cache
+from typing import ParamSpec, TypeAlias, TypeVar
 
-from ._generated.client import (
-    Lilypad as _BaseLilypad,
+import httpx
+
+from .._generated.client import (
     AsyncLilypad as _BaseAsyncLilypad,
+    Lilypad as _BaseLilypad,
 )
-from ._internal.settings import get_settings
+from .settings import get_settings
 
 ApiKey: TypeAlias = str
 BaseUrl: TypeAlias = str
