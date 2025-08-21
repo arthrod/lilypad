@@ -104,12 +104,36 @@ class TelemetryTransport:
         try:
             otlp_data = self._convert_spans_to_otlp(spans)
 
-            self.client.telemetry.send_traces(resource_spans=otlp_data)
+            if not hasattr(self.client, "telemetry"):
+                import logging
+
+                logger = logging.getLogger(__name__)
+                logger.warning("Lilypad client does not have telemetry endpoint")
+                return SpanExportResult.SUCCESS
+
+            response = self.client.telemetry.send_traces(resource_spans=otlp_data)
+
+            if (
+                response
+                and hasattr(response, "partial_success")
+                and response.partial_success
+            ):
+                partial_success = response.partial_success
+                if hasattr(partial_success, "rejected_spans"):
+                    rejected = partial_success.rejected_spans
+                    if rejected is not None and rejected > 0:
+                        return SpanExportResult.FAILURE
 
             return SpanExportResult.SUCCESS
 
         except Exception as e:
-            raise NetworkError(f"Failed to export spans: {e}") from e
+            import logging
+            import traceback
+
+            logger = logging.getLogger(__name__)
+            logger.error(f"Failed to export spans: {e}")
+            logger.error(f"Traceback:\n{traceback.format_exc()}")
+            return SpanExportResult.FAILURE
 
     def _convert_spans_to_otlp(
         self, spans: Sequence[ReadableSpan]
@@ -208,7 +232,7 @@ class TelemetryTransport:
         if span.status:
             status = SpanStatus(
                 code=span.status.status_code.value,
-                message=span.status.description,
+                message=span.status.description or "",
             )
 
         context = span.get_span_context()

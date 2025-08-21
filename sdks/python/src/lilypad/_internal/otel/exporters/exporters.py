@@ -11,6 +11,7 @@ from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.sdk.trace.export import SpanExporter, SpanExportResult
 
 from .transport import TelemetryTransport
+import time
 
 
 class ImmediateStartExporter:
@@ -54,9 +55,28 @@ class ImmediateStartExporter:
         Returns:
             True if the event was sent successfully, False otherwise.
         """
-        # Implementation will extract start event data from span
-        # and send via transport.export() with special flag
-        raise NotImplementedError()
+        if self._shutdown:
+            return False
+
+        attempts = 0
+        delay = self.retry_delay
+
+        while attempts < self.max_retry_attempts:
+            try:
+                result = self.transport.export([span])
+                if result == SpanExportResult.SUCCESS:
+                    return True
+                elif result == SpanExportResult.FAILURE:
+                    return False
+            except Exception:
+                pass
+
+            attempts += 1
+            if attempts < self.max_retry_attempts:
+                time.sleep(delay)
+                delay *= 2
+
+        return False
 
     def shutdown(self) -> None:
         """Mark the exporter as shutdown.
