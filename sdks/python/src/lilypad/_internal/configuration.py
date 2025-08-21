@@ -1,19 +1,22 @@
 """Configuration utilities for Lilypad SDK initialization and setup."""
 
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from secrets import token_bytes
 
 from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from opentelemetry.sdk.trace.id_generator import IdGenerator
 from opentelemetry.trace import INVALID_SPAN_ID, INVALID_TRACE_ID
 from rich.logging import RichHandler
 
-from .client import Lilypad, create_transport_client
+from .client import Lilypad, create_export_client
 from .otel.exporters.constants import (
     DEFAULT_MAX_RETRY_ATTEMPTS,
     DEFAULT_TIMEOUT,
 )
+from .otel.exporters.exporters import LilypadOTLPExporter
 from .otel.exporters.processors import LilypadSpanProcessor
 from .settings import get_settings
 
@@ -43,7 +46,30 @@ def _configure_exporters(
     if not max_retry_attempts:
         max_retry_attempts = DEFAULT_MAX_RETRY_ATTEMPTS
 
-    raise NotImplementedError()
+    otlp_exporter = LilypadOTLPExporter(
+        client=client,
+        timeout=timeout,
+        max_retry_attempts=max_retry_attempts,
+    )
+
+    batch_processor = BatchSpanProcessor(
+        span_exporter=otlp_exporter,
+        max_queue_size=2048,
+        schedule_delay_millis=5000,
+        export_timeout_millis=30000,
+        max_export_batch_size=512,
+    )
+
+    executor = ThreadPoolExecutor(
+        max_workers=2,
+        thread_name_prefix="lilypad-span-processor",
+    )
+
+    return LilypadSpanProcessor(
+        otlp_exporter=otlp_exporter,
+        batch_processor=batch_processor,
+        executor=executor,
+    )
 
 
 class CryptoIdGenerator(IdGenerator):
@@ -113,7 +139,7 @@ def configure(
     api_key = current_settings.api_key
 
     if api_key:
-        client = create_transport_client(
+        client = create_export_client(
             base_url=current_settings.base_url,
             api_key=api_key,
             timeout=timeout,

@@ -216,14 +216,14 @@ def get_async_client(
     return _async_singleton(api_key, id(loop), base_url)
 
 
-def create_transport_client(
+def create_export_client(
     *,
     base_url: str | None = None,
     api_key: str | None = None,
     timeout: float = 30.0,
     httpx_client: httpx.Client | None = None,
 ) -> Lilypad:
-    """Create a client suitable for OpenTelemetry transport.
+    """Create a client suitable for OpenTelemetry export.
 
     Args:
         base_url: Base URL for the API
@@ -232,7 +232,7 @@ def create_transport_client(
         httpx_client: Optional custom httpx client
 
     Returns:
-        Lilypad client configured for transport use
+        Lilypad client configured for export use
     """
     return Lilypad(
         base_url=base_url,

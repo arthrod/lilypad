@@ -7,10 +7,10 @@ start events and batches end events for efficient export.
 from concurrent.futures import ThreadPoolExecutor
 
 from opentelemetry.context import Context
-from opentelemetry.sdk.trace import SpanProcessor, ReadableSpan
+from opentelemetry.sdk.trace import ReadableSpan, SpanProcessor
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
 
-from .exporters import ImmediateStartExporter
+from lilypad._internal.otel.exporters.exporters import LilypadOTLPExporter
 
 
 class LilypadSpanProcessor(SpanProcessor):
@@ -32,7 +32,7 @@ class LilypadSpanProcessor(SpanProcessor):
 
     def __init__(
         self,
-        start_exporter: ImmediateStartExporter,
+        otlp_exporter: LilypadOTLPExporter,
         batch_processor: BatchSpanProcessor | None = None,
         executor: ThreadPoolExecutor | None = None,
     ):
@@ -43,7 +43,7 @@ class LilypadSpanProcessor(SpanProcessor):
             batch_processor: Optional batch processor for end events.
             executor: Optional thread pool executor (creates default if None).
         """
-        self.start_exporter = start_exporter
+        self.otlp_exporter = otlp_exporter
         self.batch_processor = batch_processor
         self.executor = executor or ThreadPoolExecutor(
             max_workers=2, thread_name_prefix="lilypad-span-processor"
@@ -65,7 +65,7 @@ class LilypadSpanProcessor(SpanProcessor):
         if self._shutdown:
             return
 
-        self.executor.submit(self.start_exporter.export_start_event, span)
+        self.executor.submit(self.otlp_exporter.export, [span])
 
     def on_end(self, span: ReadableSpan) -> None:
         """Handle span end by delegating to batch processor.
@@ -88,7 +88,7 @@ class LilypadSpanProcessor(SpanProcessor):
             self.batch_processor.shutdown()
 
         self.executor.shutdown(wait=True)
-        self.start_exporter.shutdown()
+        self.otlp_exporter.shutdown()
 
     def force_flush(self, timeout_millis: int = 30000) -> bool:
         """Force flush all pending data.
