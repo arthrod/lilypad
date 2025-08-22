@@ -36,6 +36,10 @@
     "lint:ci": "bun run codespell; bun run lint; bun run lint:python-sdk",
     "fix": "bun run format; bun run lint:eslint:fix",
     "fix:python-sdk": "cd sdks/python && uv run ruff check --fix . && uv run ruff format .",
+    "sdks:openapi:extract": "curl -s http://localhost:3000/openapi.json | npx prettier --parser json > sdks/fern/openapi.json",
+    "sdks:openapi:extract:auto": "./scripts/extract-openapi.sh",
+    "sdks:python:generate": "bun run sdks:openapi:extract:auto && cd sdks/fern && npx fern generate --group python-sdk --local --force && bun run fix:python-sdk",
+    "sdks:openapi:validate": "bun run sdks:openapi:extract:auto && git diff --exit-code sdks/fern/openapi.json",
     "prepare": "husky",
     "pre-commit": "lint-staged"
   },
@@ -79,6 +83,7 @@
     "drizzle-kit": "^0.31.4",
     "eslint": "^9.29.0",
     "eslint-config-prettier": "^10.1.5",
+    "fern-api": "^0.66.21",
     "globals": "^16.3.0",
     "husky": "^9.1.7",
     "jsdom": "^26.0.0",
