@@ -65,6 +65,10 @@ The serverless backend running on Cloudflare Workers that handles API requests a
 ```text
 worker/
 ├── api/                  # API handlers
+│   ├── traces/             # OpenTelemetry traces feature
+│   │   ├── routes.ts         # Traces route definitions
+│   │   ├── schemas.ts        # Traces Zod schemas
+│   │   └── handlers.ts       # Traces handler implementation
 │   ├── index.ts            # API route handlers
 │   └── router.ts           # API router configuration
 ├── auth/                 # Authentication handlers
@@ -86,14 +90,16 @@ worker/
 │   ├── me.ts               # User info endpoint
 │   ├── router.ts           # Auth router configuration
 │   └── utils.ts            # Auth utilities
+├── health/               # Health check feature
+│   ├── routes.ts           # Health route definitions
+│   ├── schemas.ts          # Health Zod schemas
+│   └── handlers.ts         # Health handler implementation
 ├── app.ts                # Main application setup and configuration
 ├── app.test.ts           # Application tests
 ├── environment.ts        # Environment configuration
 ├── index.ts              # Main worker entry point
 ├── middleware.ts         # Global middleware configuration
-├── middleware.test.ts    # Middleware tests
-├── routes.ts             # OpenAPI route definitions
-└── schemas.ts            # Zod schemas for API validation
+└── middleware.test.ts    # Middleware tests
 ```
 
 **Tooling Choices**:

@@ -2,8 +2,9 @@ import { dbMiddleware } from '@/db/middleware';
 import { apiRouter } from '@/worker/api';
 import { authRouter } from '@/worker/auth';
 import type { Environment } from '@/worker/environment';
+import { handleHealth } from '@/worker/health/handlers';
+import { healthRoute } from '@/worker/health/routes';
 import { corsMiddleware, securityHeadersMiddleware } from '@/worker/middleware';
-import { healthRoute } from '@/worker/routes';
 import { swaggerUI } from '@hono/swagger-ui';
 import { OpenAPIHono } from '@hono/zod-openapi';
 
@@ -43,6 +44,11 @@ app.doc('/openapi.json', {
       name: 'API',
       description: 'Core API endpoints',
     },
+    {
+      name: 'Telemetry',
+      description:
+        'Internal API for OpenTelemetry trace collection endpoints (debug)',
+    },
   ],
 });
 
@@ -51,13 +57,7 @@ app.get('/docs', swaggerUI({ url: '/openapi.json' }));
 app.route('/auth', authRouter);
 app.route('/api', apiRouter);
 
-app.openapi(healthRoute, (c) => {
-  return c.json({
-    status: 'ok' as const,
-    timestamp: new Date().toISOString(),
-    environment: c.env.ENVIRONMENT || 'unknown',
-  });
-});
+app.openapi(healthRoute, handleHealth);
 
 app.notFound((c) => {
   return c.text(`Lilypad - Path not found: ${c.req.path}`, 404);
