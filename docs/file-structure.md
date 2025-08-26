@@ -6,16 +6,16 @@ This document outlines the codebase structure for the Lilypad application, a ful
 
 ```text
 lilypad/
-├── src/                    # Frontend React application
-├── worker/                 # Backend Cloudflare Workers
-├── db/                     # Database configuration
-├── sdks/                   # Client SDKs
-├── docs/                   # Documentation
-├── public/                 # Static assets
-├── docker/                 # Docker development environment
-├── scripts/                # Build and utility scripts
-├── .github/                # GitHub Actions workflows
-└── [config files]          # Build and deployment configuration
+├── src/            # Frontend React application
+├── worker/         # Backend Cloudflare Workers
+├── db/             # Database configuration
+├── sdks/           # Client SDKs
+├── docs/           # Documentation
+├── public/         # Static assets
+├── docker/         # Docker development environment
+├── scripts/        # Build and utility scripts
+├── .github/        # GitHub Actions workflows
+└── [config files]  # Build and deployment configuration
 ```
 
 ## Frontend (`src/`)
@@ -24,31 +24,31 @@ The React single-page application that provides the user interface and client-si
 
 ```text
 src/
-├── api/                   # API client utilities
-│   ├── auth/                # Authentication API endpoints
-│   │   ├── index.ts           # Auth API exports
-│   │   ├── logout.ts          # Logout endpoint
-│   │   └── status.ts          # Auth status endpoint
-│   ├── client.ts            # HTTP client configuration
-│   └── index.ts             # API exports
-├── components/            # React components
-│   ├── ui/                  # ShadCN UI component library
-│   │   ├── button.tsx         # ShadCN Button component
-│   │   └── card.tsx           # ShadCN Card component
-│   ├── home-page.tsx        # Home page component
-│   ├── login-page.tsx       # Login page component
-│   └── protected.tsx        # Protected route wrapper
-├── lib/                   # Shared utilities
-│   └── utils.ts             # Common helper functions (includes ShadCN utils)
-├── routes/                # TanStack Router pages
-│   ├── __root.tsx           # Root layout component
-│   └── index.tsx            # Home page route
-├── styles/                # CSS and styling
-│   └── globals.css          # Global styles with Tailwind
-├── auth.tsx               # Authentication utilities
-├── main.tsx               # React app entry point
-├── reportWebVitals.ts     # Performance monitoring
-└── routeTree.gen.ts       # Auto-generated route tree
+├── api/                # API client utilities
+│   ├── auth/             # Authentication API endpoints
+│   │   ├── index.ts        # Auth API exports
+│   │   ├── logout.ts       # Logout endpoint
+│   │   └── status.ts       # Auth status endpoint
+│   ├── client.ts         # HTTP client configuration
+│   └── index.ts          # API exports
+├── components/         # React components
+│   ├── ui/               # ShadCN UI component library
+│   │   ├── button.tsx      # ShadCN Button component
+│   │   └── card.tsx        # ShadCN Card component
+│   ├── home-page.tsx     # Home page component
+│   ├── login-page.tsx    # Login page component
+│   └── protected.tsx     # Protected route wrapper
+├── lib/                # Shared utilities
+│   └── utils.ts          # Common helper functions (includes ShadCN utils)
+├── routes/             # TanStack Router pages
+│   ├── __root.tsx        # Root layout component
+│   └── index.tsx         # Home page route
+├── styles/             # CSS and styling
+│   └── globals.css       # Global styles with Tailwind
+├── auth.tsx            # Authentication utilities
+├── main.tsx            # React app entry point
+├── reportWebVitals.ts  # Performance monitoring
+└── routeTree.gen.ts    # Auto-generated route tree
 ```
 
 **Tooling Choices**:
@@ -65,42 +65,42 @@ The serverless backend running on Cloudflare Workers that handles API requests a
 
 ```text
 worker/
-├── api/                  # API handlers
-│   ├── traces/             # OpenTelemetry traces feature
-│   │   ├── routes.ts         # Traces route definitions
-│   │   ├── schemas.ts        # Traces Zod schemas
-│   │   └── handlers.ts       # Traces handler implementation
-│   ├── index.ts            # API route handlers
-│   └── router.ts           # API router configuration
-├── auth/                 # Authentication handlers
-│   ├── middleware/         # Auth middleware
-│   │   ├── index.ts          # Middleware exports
-│   │   └── session.ts        # Session middleware
-│   ├── oauth/              # OAuth providers
-│   │   ├── providers/        # OAuth provider implementations
-│   │   │   ├── github.ts       # GitHub OAuth
-│   │   │   ├── google.ts       # Google OAuth
-│   │   │   └── index.ts        # Provider exports
-│   │   ├── callback.ts       # OAuth callback handler
-│   │   ├── index.ts          # OAuth exports
-│   │   ├── initiate.ts       # OAuth initiation
-│   │   ├── proxy-callback.ts # OAuth proxy callback
-│   │   └── types.ts          # OAuth type definitions
-│   ├── index.ts            # Auth route handlers
-│   ├── logout.ts           # Logout handler
-│   ├── me.ts               # User info endpoint
-│   ├── router.ts           # Auth router configuration
-│   └── utils.ts            # Auth utilities
-├── health/               # Health check feature
-│   ├── routes.ts           # Health route definitions
-│   ├── schemas.ts          # Health Zod schemas
-│   └── handlers.ts         # Health handler implementation
-├── app.ts                # Main application setup and configuration
-├── app.test.ts           # Application tests
-├── environment.ts        # Environment configuration
-├── index.ts              # Main worker entry point
-├── middleware.ts         # Global middleware configuration
-└── middleware.test.ts    # Middleware tests
+├── api/                       # API handlers
+│   ├── traces/                  # OpenTelemetry traces feature
+│   │   ├── routes.ts              # Traces route definitions
+│   │   ├── schemas.ts             # Traces Zod schemas
+│   │   └── handlers.ts            # Traces handler implementation
+│   ├── index.ts                 # API route handlers
+│   └── router.ts                # API router configuration
+├── auth/                      # Authentication handlers
+│   ├── middleware/              # Auth middleware
+│   │   ├── index.ts               # Middleware exports
+│   │   └── session.ts             # Session middleware
+│   ├── oauth/                   # OAuth providers
+│   │   ├── providers/             # OAuth provider implementations
+│   │   │   ├── github.ts            # GitHub OAuth
+│   │   │   ├── google.ts            # Google OAuth
+│   │   │   └── index.ts             # Provider exports
+│   │   ├── callback.ts            # OAuth callback handler
+│   │   ├── index.ts               # OAuth exports
+│   │   ├── initiate.ts            # OAuth initiation
+│   │   ├── proxy-callback.ts      # OAuth proxy callback
+│   │   └── types.ts               # OAuth type definitions
+│   ├── index.ts                 # Auth route handlers
+│   ├── logout.ts                # Logout handler
+│   ├── me.ts                    # User info endpoint
+│   ├── router.ts                # Auth router configuration
+│   └── utils.ts                 # Auth utilities
+├── health/                    # Health check feature
+│   ├── routes.ts                # Health route definitions
+│   ├── schemas.ts               # Health Zod schemas
+│   └── handlers.ts              # Health handler implementation
+├── app.ts                     # Main application setup and configuration
+├── app.test.ts                # Application tests
+├── environment.ts             # Environment configuration
+├── index.ts                   # Main worker entry point
+├── middleware.ts              # Global middleware configuration
+└── middleware.test.ts         # Middleware tests
 ```
 
 **Tooling Choices**:
@@ -117,32 +117,32 @@ Shared database utilities, schema definitions, and operations used by both front
 
 ```text
 db/
-├── index.ts                         # Main database exports
-├── middleware.ts                    # Hono middleware for database connections
-├── middleware.test.ts               # Database middleware tests
-├── utils.ts                         # Database connection utilities
-├── utils.test.ts                    # Database utility tests
-├── migrations/                      # Database migrations
-│   ├── 0000_users_organizations.sql   # Initial user/org tables
-│   ├── 0001_auth_sessions.sql         # Authentication sessions
-│   └── meta/                          # Migration metadata
-│       ├── 0000_snapshot.json           # Migration snapshots
-│       ├── 0001_snapshot.json
-│       └── _journal.json                # Migration journal
-├── operations/                      # Database operations
-│   ├── index.ts                       # Operations exports
-│   ├── sessions.ts                    # Session operations
-│   ├── sessions.test.ts               # Session operations tests
-│   ├── users.ts                       # User-related operations
-│   └── users.test.ts                  # User operations tests
-├── schema/                          # Database schema definitions
-│   ├── index.ts                       # Schema exports and types
-│   ├── users.ts                       # User table schema
-│   ├── organizations.ts               # Organization table schema
-│   ├── organization-memberships.ts    # Membership table schema
-│   ├── sessions.ts                    # Session table schema
-│   └── user-consents.ts               # User consent table schema
-└── types.ts                         # Database type definitions
+├── index.ts                          # Main database exports
+├── middleware.ts                     # Hono middleware for database connections
+├── middleware.test.ts                # Database middleware tests
+├── utils.ts                          # Database connection utilities
+├── utils.test.ts                     # Database utility tests
+├── migrations/                       # Database migrations
+│   ├── 0000_users_organizations.sql    # Initial user/org tables
+│   ├── 0001_auth_sessions.sql          # Authentication sessions
+│   └── meta/                           # Migration metadata
+│       ├── 0000_snapshot.json            # Migration snapshots...
+│       ├── 0001_snapshot.json            # ...
+│       └── _journal.json                 # Migration journal
+├── operations/                       # Database operations
+│   ├── index.ts                        # Operations exports
+│   ├── sessions.ts                     # Session operations
+│   ├── sessions.test.ts                # Session operations tests
+│   ├── users.ts                        # User-related operations
+│   └── users.test.ts                   # User operations tests
+├── schema/                           # Database schema definitions
+│   ├── index.ts                        # Schema exports and types
+│   ├── users.ts                        # User table schema
+│   ├── organizations.ts                # Organization table schema
+│   ├── organization-memberships.ts     # Membership table schema
+│   ├── sessions.ts                     # Session table schema
+│   └── user-consents.ts                # User consent table schema
+└── types.ts                          # Database type definitions
 ```
 
 **Tooling Choices**:
@@ -161,21 +161,30 @@ Client SDKs for interacting with the Lilypad API, combining auto-generated and m
 
 ```text
 sdks/
-├── fern/                  # Fern configuration and OpenAPI specs
-│   ├── fern.config.json      # Fern CLI configuration
-│   ├── generators.yml        # SDK generator configuration
-│   ├── openapi.json          # OpenAPI specification (generated)
-│   └── openapi-overrides.yml # SDK method name overrides
-└─── python/                # Python SDK
-    ├── src/
-    │   └── lilypad/
-    │       ├── _generated/   # Auto-generated SDK code
-    │       ├── _internal/    # Internal instrumentation code
-    │       ├── versioning/   # SDK versioning utilities
-    │       ├── __init__.py   # Package initialization
-    │       └── configuration.py # SDK configuration
-    ├── examples/           # Example usage scripts
-    └── tests/              # SDK tests
+├── fern/                                     # Fern configuration and OpenAPI specs
+│   ├── fern.config.json                         # Fern CLI configuration
+│   ├── generators.yml                           # SDK generator configuration
+│   ├── openapi.json                             # OpenAPI specification (generated)
+│   └── openapi-overrides.yml                    # SDK method name overrides
+└─── python/                                  # Python SDK
+    ├── src/                                     # All source files
+    │   └── lilypad/                               # The `lilypad-sdk` package (imported as `from lilypad ...`)
+    │       ├── _generated/                          # Generated by Fern (DO NOT MODIFY MANUALLY)
+    │       ├── _internal/                           # Internal utilities
+    │       │   ├── otel/                              # OpenTelemetry instrumentation
+    │       │   │   ├── __init__.py                      # OTel exports
+    │       │   │   ├── _utils.py                        # OTel utilities
+    │       │   │   ├── anthropic.py                     # Anthropic instrumentation
+    │       │   │   ├── base_instrumentor.py             # Base class for shared LLM OTel instrumentation implementation details
+    │       │   │   ├── openai.py                        # OpenAI instrumentation
+    │       │   │   ├── stream_wrappers.py               # Shared utilities for instrumenting streams
+    │       │   │   └── types.py                         # OTel type definitions
+    │       │   ├── errors.py                          # Custom error classes
+    │       │   ├── settings.py                        # SDK settings management
+    │       │   └── utils.py                           # Common internal utilities (e.g. JSON handling)
+    │       └── configuration.py                     # SDK configuration utilities
+    ├── examples/                                # Example usage scripts
+    └── tests/                                   # SDK tests
 ```
 
 **Tooling Choices**:
@@ -190,10 +199,10 @@ Static files served directly by Cloudflare Workers without processing.
 
 ```text
 public/
-├── fonts/                 # Custom fonts
-├── icons/                 # App icons and favicons
-├── manifest.json          # PWA manifest
-└── robots.txt             # SEO configuration
+├── fonts/         # Custom fonts
+├── icons/         # App icons and favicons
+├── manifest.json  # PWA manifest
+└── robots.txt     # SEO configuration
 ```
 
 **Tooling Choices**:
@@ -206,9 +215,9 @@ public/
 Local development environment with containerized services.
 
 ```text
-docker/
-├── compose.yml             # Docker Compose configuration
-└── data/                   # PostgreSQL data directory (generated)
+docker/          # All things Docker
+├── compose.yml    # Docker Compose configuration
+└── data/          # PostgreSQL data directory (generated)
 ```
 
 **Tooling Choices**:
@@ -231,12 +240,12 @@ Global test configuration and setup files.
 
 ```text
 tests/
-├── db/                      # Database-specific test utilities
-│   ├── global.ts              # Global database test setup
-│   ├── index.ts               # Database test exports
-│   ├── middleware.ts          # Database middleware test utilities
-│   └── setup.ts               # Database test setup
-└── setup.ts                 # Global test setup and configuration
+├── db/                # Database-specific test utilities
+│   ├── global.ts        # Global database test setup
+│   ├── index.ts         # Database test exports
+│   ├── middleware.ts    # Database middleware test utilities
+│   └── setup.ts         # Database test setup
+└── setup.ts           # Global test setup and configuration
 ```
 
 ## GitHub Actions (`.github/`)
@@ -245,17 +254,17 @@ CI/CD workflows and GitHub configuration.
 
 ```text
 .github/
-├── workflows/              # GitHub Actions workflows
-│   ├── cleanup-preview.yml   # Preview cleanup workflow
-│   ├── deploy.yml            # Production deployment
-│   ├── lint.yml              # Code quality checks
-│   ├── preview-deploy.yml    # Preview deployments
-│   └── test.yml              # Test execution workflow
-└── ISSUE_TEMPLATE/         # Issue templates
-    ├── bug-report.yml         # Bug report template
-    ├── feature-request.yml    # Feature request template
-    ├── question.yml           # Question template
-    └── config.yml             # Issue template configuration
+├── workflows/               # GitHub Actions workflows
+│   ├── cleanup-preview.yml    # Preview cleanup workflow
+│   ├── deploy.yml             # Production deployment
+│   ├── lint.yml               # Code quality checks
+│   ├── preview-deploy.yml     # Preview deployments
+│   └── test.yml               # Test execution workflow
+└── ISSUE_TEMPLATE/          # Issue templates
+    ├── bug-report.yml          # Bug report template
+    ├── feature-request.yml     # Feature request template
+    ├── question.yml            # Question template
+    └── config.yml              # Issue template configuration
 ```
 
 **Tooling Choices**:
