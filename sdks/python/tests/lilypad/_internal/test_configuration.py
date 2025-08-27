@@ -1,4 +1,5 @@
 import logging
+from typing import Generator
 from unittest.mock import MagicMock, Mock, patch
 
 import pytest
@@ -10,7 +11,7 @@ from lilypad._internal.configuration import CryptoIdGenerator, configure
 
 
 @pytest.fixture(autouse=True)
-def clear_logger_handlers():
+def clear_logger_handlers() -> Generator[None, None, None]:
     """Clear logger handlers after each test to prevent test pollution."""
     yield
     logger = logging.getLogger("lilypad")
@@ -106,17 +107,17 @@ def test_configure_custom_log_level() -> None:
     assert logger.level == logging.DEBUG
 
 
-def test_configure_with_rich_handler() -> None:
-    with patch("lilypad._internal.configuration.RichHandler") as mock_rich_handler:
-        mock_handler = Mock()
-        mock_handler.level = logging.INFO
-        mock_rich_handler.return_value = mock_handler
+@patch("lilypad._internal.configuration.RichHandler")
+def test_configure_with_rich_handler(mock_rich_handler: MagicMock) -> None:
+    mock_handler = Mock()
+    mock_handler.level = logging.INFO
+    mock_rich_handler.return_value = mock_handler
 
-        configure()
+    configure()
 
-        mock_rich_handler.assert_called_once()
-        logger = logging.getLogger("lilypad")
-        assert mock_handler in logger.handlers
+    mock_rich_handler.assert_called_once()
+    logger = logging.getLogger("lilypad")
+    assert mock_handler in logger.handlers
 
 
 def test_configure_without_rich_handler() -> None:

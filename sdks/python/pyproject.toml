@@ -45,6 +45,7 @@ test = [
     "pytest-vcr>=1.0.2",
     "inline-snapshot>=0.23.0",
     "python-dotenv>=1.1.1",
+    "time-machine>=2.10.0",
 ]
 examples = ["openai>=1.98.0", "anthropic>=0.63.0"]
 
