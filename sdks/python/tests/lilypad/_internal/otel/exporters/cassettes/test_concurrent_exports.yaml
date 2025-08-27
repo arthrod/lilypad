@@ -1,0 +1,192 @@
+interactions:
+- request:
+    body: '{"resourceSpans":[{"resource":{"attributes":[{"key":"telemetry.sdk.language","value":{"stringValue":"python"}},{"key":"telemetry.sdk.name","value":{"stringValue":"opentelemetry"}},{"key":"telemetry.sdk.version","value":{"stringValue":"1.36.0"}},{"key":"service.name","value":{"stringValue":"concurrent-service"}}]},"scopeSpans":[{"scope":{"name":"concurrent-tracer","version":"1.0.0"},"spans":[{"traceId":"ae71bf1348dc02b4032a3845ec99c485","spanId":"d2a57cf525b3fd35","name":"concurrent-span-1","kind":0.0,"startTimeUnixNano":"1756794686149216000","endTimeUnixNano":"1756794686149229000","attributes":[{"key":"concurrent.index","value":{"intValue":"1"}}],"status":{"code":0.0,"message":""}}]}]}]}'
+    headers:
+      content-length:
+      - '696'
+      content-type:
+      - application/json
+    method: POST
+    uri: http://localhost:3000/api/v1/traces
+  response:
+    body:
+      string: '{"partialSuccess":{}}'
+    headers:
+      Connection:
+      - keep-alive
+      Date:
+      - Tue, 02 Sep 2025 06:31:26 GMT
+      Keep-Alive:
+      - timeout=5
+      access-control-allow-credentials:
+      - 'true'
+      content-length:
+      - '21'
+      content-type:
+      - application/json
+      referrer-policy:
+      - strict-origin-when-cross-origin
+      vary:
+      - Origin
+      x-content-type-options:
+      - nosniff
+      x-frame-options:
+      - DENY
+      x-xss-protection:
+      - 1; mode=block
+    status:
+      code: 200
+      message: OK
+- request:
+    body: '{"resourceSpans":[{"resource":{"attributes":[{"key":"telemetry.sdk.language","value":{"stringValue":"python"}},{"key":"telemetry.sdk.name","value":{"stringValue":"opentelemetry"}},{"key":"telemetry.sdk.version","value":{"stringValue":"1.36.0"}},{"key":"service.name","value":{"stringValue":"concurrent-service"}}]},"scopeSpans":[{"scope":{"name":"concurrent-tracer","version":"1.0.0"},"spans":[{"traceId":"739dc78382814f9b22aa5a8934292791","spanId":"a08551276dd4d594","name":"concurrent-span-2","kind":0.0,"startTimeUnixNano":"1756794686151979000","endTimeUnixNano":"1756794686151988000","attributes":[{"key":"concurrent.index","value":{"intValue":"2"}}],"status":{"code":0.0,"message":""}}]}]}]}'
+    headers:
+      content-length:
+      - '696'
+      content-type:
+      - application/json
+    method: POST
+    uri: http://localhost:3000/api/v1/traces
+  response:
+    body:
+      string: '{"partialSuccess":{}}'
+    headers:
+      Connection:
+      - keep-alive
+      Date:
+      - Tue, 02 Sep 2025 06:31:26 GMT
+      Keep-Alive:
+      - timeout=5
+      access-control-allow-credentials:
+      - 'true'
+      content-length:
+      - '21'
+      content-type:
+      - application/json
+      referrer-policy:
+      - strict-origin-when-cross-origin
+      vary:
+      - Origin
+      x-content-type-options:
+      - nosniff
+      x-frame-options:
+      - DENY
+      x-xss-protection:
+      - 1; mode=block
+    status:
+      code: 200
+      message: OK
+- request:
+    body: '{"resourceSpans":[{"resource":{"attributes":[{"key":"telemetry.sdk.language","value":{"stringValue":"python"}},{"key":"telemetry.sdk.name","value":{"stringValue":"opentelemetry"}},{"key":"telemetry.sdk.version","value":{"stringValue":"1.36.0"}},{"key":"service.name","value":{"stringValue":"concurrent-service"}}]},"scopeSpans":[{"scope":{"name":"concurrent-tracer","version":"1.0.0"},"spans":[{"traceId":"d798ab74b8dbef251058f7ca6e90054e","spanId":"2446d21fac9d48da","name":"concurrent-span-0","kind":0.0,"startTimeUnixNano":"1756794686150720000","endTimeUnixNano":"1756794686150730000","attributes":[{"key":"concurrent.index","value":{"intValue":"0"}}],"status":{"code":0.0,"message":""}}]}]}]}'
+    headers:
+      content-length:
+      - '696'
+      content-type:
+      - application/json
+    method: POST
+    uri: http://localhost:3000/api/v1/traces
+  response:
+    body:
+      string: '{"partialSuccess":{}}'
+    headers:
+      Connection:
+      - keep-alive
+      Date:
+      - Tue, 02 Sep 2025 06:31:26 GMT
+      Keep-Alive:
+      - timeout=5
+      access-control-allow-credentials:
+      - 'true'
+      content-length:
+      - '21'
+      content-type:
+      - application/json
+      referrer-policy:
+      - strict-origin-when-cross-origin
+      vary:
+      - Origin
+      x-content-type-options:
+      - nosniff
+      x-frame-options:
+      - DENY
+      x-xss-protection:
+      - 1; mode=block
+    status:
+      code: 200
+      message: OK
+- request:
+    body: '{"resourceSpans":[{"resource":{"attributes":[{"key":"telemetry.sdk.language","value":{"stringValue":"python"}},{"key":"telemetry.sdk.name","value":{"stringValue":"opentelemetry"}},{"key":"telemetry.sdk.version","value":{"stringValue":"1.36.0"}},{"key":"service.name","value":{"stringValue":"concurrent-service"}}]},"scopeSpans":[{"scope":{"name":"concurrent-tracer","version":"1.0.0"},"spans":[{"traceId":"671d7b33d48255fd1780788d52a73943","spanId":"2b56c40461f784e2","name":"concurrent-span-3","kind":0.0,"startTimeUnixNano":"1756794686167139000","endTimeUnixNano":"1756794686167148000","attributes":[{"key":"concurrent.index","value":{"intValue":"3"}}],"status":{"code":0.0,"message":""}}]}]}]}'
+    headers:
+      content-length:
+      - '696'
+      content-type:
+      - application/json
+    method: POST
+    uri: http://localhost:3000/api/v1/traces
+  response:
+    body:
+      string: '{"partialSuccess":{}}'
+    headers:
+      Connection:
+      - keep-alive
+      Date:
+      - Tue, 02 Sep 2025 06:31:26 GMT
+      Keep-Alive:
+      - timeout=5
+      access-control-allow-credentials:
+      - 'true'
+      content-length:
+      - '21'
+      content-type:
+      - application/json
+      referrer-policy:
+      - strict-origin-when-cross-origin
+      vary:
+      - Origin
+      x-content-type-options:
+      - nosniff
+      x-frame-options:
+      - DENY
+      x-xss-protection:
+      - 1; mode=block
+    status:
+      code: 200
+      message: OK
+- request:
+    body: '{"resourceSpans":[{"resource":{"attributes":[{"key":"telemetry.sdk.language","value":{"stringValue":"python"}},{"key":"telemetry.sdk.name","value":{"stringValue":"opentelemetry"}},{"key":"telemetry.sdk.version","value":{"stringValue":"1.36.0"}},{"key":"service.name","value":{"stringValue":"concurrent-service"}}]},"scopeSpans":[{"scope":{"name":"concurrent-tracer","version":"1.0.0"},"spans":[{"traceId":"da6d86268a5ca62addd7a40343c01185","spanId":"ac83119e835a5bd7","name":"concurrent-span-4","kind":0.0,"startTimeUnixNano":"1756794686165878000","endTimeUnixNano":"1756794686165887000","attributes":[{"key":"concurrent.index","value":{"intValue":"4"}}],"status":{"code":0.0,"message":""}}]}]}]}'
+    headers:
+      content-length:
+      - '696'
+      content-type:
+      - application/json
+    method: POST
+    uri: http://localhost:3000/api/v1/traces
+  response:
+    body:
+      string: '{"partialSuccess":{}}'
+    headers:
+      Connection:
+      - keep-alive
+      Date:
+      - Tue, 02 Sep 2025 06:31:26 GMT
+      Keep-Alive:
+      - timeout=5
+      access-control-allow-credentials:
+      - 'true'
+      content-length:
+      - '21'
+      content-type:
+      - application/json
+      referrer-policy:
+      - strict-origin-when-cross-origin
+      vary:
+      - Origin
+      x-content-type-options:
+      - nosniff
+      x-frame-options:
+      - DENY
+      x-xss-protection:
+      - 1; mode=block
+    status:
+      code: 200
+      message: OK
+version: 1

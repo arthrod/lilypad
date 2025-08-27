@@ -1,0 +1,40 @@
+interactions:
+- request:
+    body: '{"resourceSpans":[{"resource":{"attributes":[{"key":"telemetry.sdk.language","value":{"stringValue":"python"}},{"key":"telemetry.sdk.name","value":{"stringValue":"opentelemetry"}},{"key":"telemetry.sdk.version","value":{"stringValue":"1.36.0"}},{"key":"service.name","value":{"stringValue":"test-service"}}]},"scopeSpans":[{"scope":{"name":"otlp-tracer","version":"2.0.0"},"spans":[{"traceId":"1ce234b63287a609092c02c676918a14","spanId":"79af3dc9783286a5","name":"otlp-span-0","kind":0.0,"startTimeUnixNano":"1756794686097972000","endTimeUnixNano":"1756794686097984000","attributes":[{"key":"otlp.test","value":{"boolValue":true}},{"key":"index","value":{"intValue":"0"}}],"status":{"code":0.0,"message":""}},{"traceId":"65b89a49a82e9ae9aa7607928c901339","spanId":"ccd331ba86adcd4b","name":"otlp-span-1","kind":0.0,"startTimeUnixNano":"1756794686098004000","endTimeUnixNano":"1756794686098009000","attributes":[{"key":"otlp.test","value":{"boolValue":true}},{"key":"index","value":{"intValue":"1"}}],"status":{"code":0.0,"message":""}}]}]}]}'
+    headers:
+      content-length:
+      - '1041'
+      content-type:
+      - application/json
+    method: POST
+    uri: http://localhost:3000/api/v1/traces
+  response:
+    body:
+      string: '{"partialSuccess":{}}'
+    headers:
+      Connection:
+      - keep-alive
+      Date:
+      - Tue, 02 Sep 2025 06:31:26 GMT
+      Keep-Alive:
+      - timeout=5
+      access-control-allow-credentials:
+      - 'true'
+      content-length:
+      - '21'
+      content-type:
+      - application/json
+      referrer-policy:
+      - strict-origin-when-cross-origin
+      vary:
+      - Origin
+      x-content-type-options:
+      - nosniff
+      x-frame-options:
+      - DENY
+      x-xss-protection:
+      - 1; mode=block
+    status:
+      code: 200
+      message: OK
+version: 1

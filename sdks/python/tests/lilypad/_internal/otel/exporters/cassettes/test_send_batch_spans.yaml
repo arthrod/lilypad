@@ -1,0 +1,40 @@
+interactions:
+- request:
+    body: '{"resourceSpans":[{"resource":{"attributes":[{"key":"telemetry.sdk.language","value":{"stringValue":"python"}},{"key":"telemetry.sdk.name","value":{"stringValue":"opentelemetry"}},{"key":"telemetry.sdk.version","value":{"stringValue":"1.36.0"}},{"key":"service.name","value":{"stringValue":"test-service"}}]},"scopeSpans":[{"scope":{"name":"test-tracer","version":"1.0.0"},"spans":[{"traceId":"75cdd77464a3f04230078529c6077741","spanId":"5ff42d31b89b433f","name":"span-0","kind":0.0,"startTimeUnixNano":"1756794685981000000","endTimeUnixNano":"1756794685981027000","attributes":[{"key":"index","value":{"intValue":"0"}}],"status":{"code":0.0,"message":""}},{"traceId":"bec59031b618c67ac6dc2a40b903ed03","spanId":"4fd6918fb7ad314f","name":"span-1","kind":0.0,"startTimeUnixNano":"1756794685981048000","endTimeUnixNano":"1756794685981054000","attributes":[{"key":"index","value":{"intValue":"1"}}],"status":{"code":0.0,"message":""}},{"traceId":"beeb40101905d7791399f9178593945e","spanId":"944ee19dcb8f3eb2","name":"span-2","kind":0.0,"startTimeUnixNano":"1756794685981076000","endTimeUnixNano":"1756794685981081000","attributes":[{"key":"index","value":{"intValue":"2"}}],"status":{"code":0.0,"message":""}}]}]}]}'
+    headers:
+      content-length:
+      - '1212'
+      content-type:
+      - application/json
+    method: POST
+    uri: http://localhost:3000/api/v1/traces
+  response:
+    body:
+      string: '{"partialSuccess":{}}'
+    headers:
+      Connection:
+      - keep-alive
+      Date:
+      - Tue, 02 Sep 2025 06:31:25 GMT
+      Keep-Alive:
+      - timeout=5
+      access-control-allow-credentials:
+      - 'true'
+      content-length:
+      - '21'
+      content-type:
+      - application/json
+      referrer-policy:
+      - strict-origin-when-cross-origin
+      vary:
+      - Origin
+      x-content-type-options:
+      - nosniff
+      x-frame-options:
+      - DENY
+      x-xss-protection:
+      - 1; mode=block
+    status:
+      code: 200
+      message: OK
+version: 1

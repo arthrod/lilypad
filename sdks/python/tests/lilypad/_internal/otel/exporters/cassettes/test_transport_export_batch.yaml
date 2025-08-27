@@ -1,0 +1,40 @@
+interactions:
+- request:
+    body: '{"resourceSpans":[{"resource":{"attributes":[{"key":"telemetry.sdk.language","value":{"stringValue":"python"}},{"key":"telemetry.sdk.name","value":{"stringValue":"opentelemetry"}},{"key":"telemetry.sdk.version","value":{"stringValue":"1.36.0"}},{"key":"service.name","value":{"stringValue":"test-service"}}]},"scopeSpans":[{"scope":{"name":"batch-tracer","version":""},"spans":[{"traceId":"d0d85e9e771df94c6b40654af5853a64","spanId":"e50594a3380aa6b5","name":"operation-0","kind":0.0,"startTimeUnixNano":"1756794686065992000","endTimeUnixNano":"1756794686067289000","attributes":[{"key":"index","value":{"intValue":"0"}}],"status":{"code":0.0,"message":""}},{"traceId":"97ca182e09ac7ddcad6eb082abaf6a4a","spanId":"72d4d69311dff715","name":"operation-1","kind":0.0,"startTimeUnixNano":"1756794686067396000","endTimeUnixNano":"1756794686068675000","attributes":[{"key":"index","value":{"intValue":"1"}}],"status":{"code":0.0,"message":""}},{"traceId":"389514fa6c2c68d56bdd5e2e11f020a9","spanId":"c64e3f368e9460a1","name":"operation-2","kind":0.0,"startTimeUnixNano":"1756794686068727000","endTimeUnixNano":"1756794686070001000","attributes":[{"key":"index","value":{"intValue":"2"}}],"status":{"code":0.0,"message":""}}]}]}]}'
+    headers:
+      content-length:
+      - '1223'
+      content-type:
+      - application/json
+    method: POST
+    uri: http://localhost:3000/api/v1/traces
+  response:
+    body:
+      string: '{"partialSuccess":{}}'
+    headers:
+      Connection:
+      - keep-alive
+      Date:
+      - Tue, 02 Sep 2025 06:31:26 GMT
+      Keep-Alive:
+      - timeout=5
+      access-control-allow-credentials:
+      - 'true'
+      content-length:
+      - '21'
+      content-type:
+      - application/json
+      referrer-policy:
+      - strict-origin-when-cross-origin
+      vary:
+      - Origin
+      x-content-type-options:
+      - nosniff
+      x-frame-options:
+      - DENY
+      x-xss-protection:
+      - 1; mode=block
+    status:
+      code: 200
+      message: OK
+version: 1

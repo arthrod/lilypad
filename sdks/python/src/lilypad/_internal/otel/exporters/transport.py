@@ -255,7 +255,7 @@ class TelemetryTransport:
             kind=span.kind.value if span.kind else 0,
             start_time_unix_nano=str(span.start_time) if span.start_time else "0",
             end_time_unix_nano=str(span.end_time) if span.end_time else "0",
-            attributes=attributes,
+            attributes=attributes or None,
             status=status,
         )
 
