@@ -2,9 +2,23 @@
 
 from __future__ import annotations
 
-from typing import Any
+from contextvars import Token
+import logging
+from typing import TYPE_CHECKING, Any
 
-from opentelemetry.trace import SpanContext
+from opentelemetry import context as otel_context
+from opentelemetry import trace as otel_trace
+from opentelemetry.trace import Status, StatusCode, SpanContext
+
+from lilypad._internal.otel.exporters.utils import format_span_id, format_trace_id
+from lilypad._internal.utils import json_dumps
+from opentelemetry.util.types import AttributeValue
+
+if TYPE_CHECKING:
+    from opentelemetry.context import Context
+
+logger = logging.getLogger("lilypad")
+_warned_noop = False
 
 
 class Span:
@@ -21,6 +35,8 @@ class Span:
             name: Name for the span.
         """
         self._name = name
+        self._span: otel_trace.Span | None = None
+        self._token: Token[Context] | None = None
         self._is_noop = True
         self._finished = False
 
@@ -30,6 +46,25 @@ class Span:
         Returns:
             This span instance for use within the context.
         """
+        tracer = otel_trace.get_tracer("lilypad")
+        self._span = tracer.start_span(self._name)
+
+        if self._span.__class__.__name__ == "NonRecordingSpan":
+            self._is_noop = True
+            self._span = None
+            global _warned_noop
+            if not _warned_noop:
+                logger.warning(
+                    f"Lilypad tracing is not configured; Span('{self._name}') is a no-op."
+                )
+                _warned_noop = True
+        else:
+            self._is_noop = False
+            self._span.set_attribute("lilypad.type", "trace")
+            self._token = otel_context.attach(
+                otel_trace.set_span_in_context(self._span)
+            )
+
         return self
 
     def __exit__(
@@ -42,81 +77,107 @@ class Span:
             exc: Exception instance if an exception was raised.
             tb: Traceback if an exception was raised.
         """
-        self.finish()
+        if self._span and not self._finished:
+            if exc is not None:
+                self._span.record_exception(exc)
+                self._span.set_status(Status(StatusCode.ERROR))
+            self.finish()
 
-    def set(self, **attributes: Any) -> None:
+    def set(self, **attributes: AttributeValue) -> None:
         """Set attributes on the current span.
 
         Args:
             **attributes: Key-value pairs to set as span attributes.
         """
-        raise NotImplementedError("Span.set not yet implemented")
+        if self._span and not self._finished:
+            for key, value in attributes.items():
+                if isinstance(value, list | dict):
+                    self._span.set_attribute(key, json_dumps(value))
+                else:
+                    self._span.set_attribute(key, value)
 
-    def event(self, name: str, **attributes: Any) -> None:
+    def event(self, name: str, **attributes: AttributeValue) -> None:
         """Record an event within the span.
 
         Args:
             name: Name of the event.
             **attributes: Event attributes as key-value pairs.
         """
-        raise NotImplementedError("Span.event not yet implemented")
+        if self._span and not self._finished:
+            serialized_attrs = {}
+            for key, value in attributes.items():
+                if isinstance(value, list | dict):
+                    serialized_attrs[key] = json_dumps(value)
+                else:
+                    serialized_attrs[key] = value
+            self._span.add_event(name, attributes=serialized_attrs)
 
-    def metadata(self, **attributes: Any) -> None:
+    def metadata(self, attributes: dict[str, AttributeValue]) -> None:  # noqa: F821
         """Set metadata attributes on the span.
 
         Args:
-            **attributes: Metadata key-value pairs.
+            attributes: Dictionary of metadata attributes to set on the span.
         """
-        raise NotImplementedError("Span.metadata not yet implemented")
+        self.set(**attributes)
 
-    def debug(self, message: str, **fields: Any) -> None:
+    def debug(self, message: str, **additional_attributes: AttributeValue) -> None:
         """Log a debug message within the span.
 
         Args:
             message: Debug message text.
-            **fields: Additional structured fields for the log entry.
+            **additional_attributes: Additional structured attributes for the log entry.
         """
-        raise NotImplementedError("Span.debug not yet implemented")
+        self.event("debug", level="debug", message=message, **additional_attributes)
 
-    def info(self, message: str, **fields: Any) -> None:
+    def info(self, message: str, **additional_attributes: AttributeValue) -> None:
         """Log an info message within the span.
 
         Args:
             message: Info message text.
-            **fields: Additional structured fields for the log entry.
+            **additional_attributes: Additional structured attributes for the log entry.
         """
-        raise NotImplementedError("Span.info not yet implemented")
+        self.event("info", level="info", message=message, **additional_attributes)
 
-    def warning(self, message: str, **fields: Any) -> None:
+    def warning(self, message: str, **additional_attributes: AttributeValue) -> None:
         """Log a warning message within the span.
 
         Args:
             message: Warning message text.
-            **fields: Additional structured fields for the log entry.
+            **additional_attributes: Additional structured attributes for the log entry.
         """
-        raise NotImplementedError("Span.warning not yet implemented")
+        self.event("warning", level="warning", message=message, **additional_attributes)
 
-    def error(self, message: str, **fields: Any) -> None:
+    def error(self, message: str, **additional_attributes: AttributeValue) -> None:
         """Log an error message within the span.
 
         Args:
             message: Error message text.
-            **fields: Additional structured fields for the log entry.
+            **additional_attributes: Additional structured attributes for the log entry.
         """
-        raise NotImplementedError("Span.error not yet implemented")
+        self.event("error", level="error", message=message, **additional_attributes)
+        if self._span and not self._finished:
+            self._span.set_status(Status(StatusCode.ERROR))
 
-    def critical(self, message: str, **fields: Any) -> None:
+    def critical(self, message: str, **additional_attributes: AttributeValue) -> None:
         """Log a critical message within the span.
 
         Args:
             message: Critical message text.
-            **fields: Additional structured fields for the log entry.
+            **additional_attributes: Additional structured attributes for the log entry.
         """
-        raise NotImplementedError("Span.critical not yet implemented")
+        self.event("critical", level="error", message=message, **additional_attributes)
+        if self._span and not self._finished:
+            self._span.set_status(Status(StatusCode.ERROR))
 
     def finish(self) -> None:
         """Explicitly finish the span."""
-        raise NotImplementedError("Span.finish not yet implemented")
+        if not self._finished:
+            self._finished = True
+            if self._span:
+                self._span.end()
+            if self._token:
+                otel_context.detach(self._token)
+                self._token = None
 
     @property
     def span_id(self) -> str | None:
@@ -125,7 +186,15 @@ class Span:
         Returns:
             The span ID or None if not available.
         """
-        raise NotImplementedError("Span.span_id not yet implemented")
+        if span_context := self.span_context:
+            return format_span_id(span_context.span_id)
+        return None
+
+    @property
+    def trace_id(self) -> str | None:
+        if span_context := self.span_context:
+            return format_trace_id(span_context.trace_id)
+        return None
 
     @property
     def is_noop(self) -> bool:
@@ -139,7 +208,9 @@ class Span:
     @property
     def span_context(self) -> SpanContext | None:
         """Return the span context if available."""
-        raise NotImplementedError("Span.span_context not yet implemented")
+        if otel_span := self._span:
+            return otel_span.get_span_context()
+        return None
 
 
 def span(name: str) -> Span:
