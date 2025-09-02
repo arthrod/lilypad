@@ -10,7 +10,7 @@ from .tracing import BaseAsyncTracedFunction, BaseSyncTracedFunction
 from .types import P, R
 
 if TYPE_CHECKING:
-    from .tracing import AsyncTraceResult, TraceResult
+    from .tracing import AsyncTracedResult, TracedResult
 
 
 VersionId = NewType("VersionId", str)
@@ -31,14 +31,14 @@ class VersionedFunction(BaseSyncTracedFunction[P, R]):
     """Wrapper for synchronous functions with versioning capabilities."""
 
     def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
-        """Returns the response of the versioned function.
+        """Returns the result of the versioned function.
 
         A new version will be created if none yet exists for the specific version of
         this function that's being run.
         """
         raise NotImplementedError("VersionedFunction.__call__ not yet implemented")
 
-    def wrapped(self, *args: P.args, **kwargs: P.kwargs) -> TraceResult[R]:  # type: ignore[name-defined]
+    def wrapped(self, *args: P.args, **kwargs: P.kwargs) -> TracedResult[R]:
         """Return a wrapper around the executed function's result for trace utilities.
 
         Args:
@@ -46,7 +46,7 @@ class VersionedFunction(BaseSyncTracedFunction[P, R]):
             **kwargs: Keyword arguments including 'version' for version reference.
 
         Returns:
-            A TraceResult containing the function response and trace context.
+            A TraceResult containing the function result and trace context.
         """
         raise NotImplementedError("VersionedFunction.wrapped not yet implemented")
 
@@ -60,10 +60,10 @@ class AsyncVersionedFunction(BaseAsyncTracedFunction[P, R]):
     """Wrapper for asynchronous functions with versioning capabilities."""
 
     async def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
-        """Returns the response of the traced function."""
+        """Returns the result of the traced function."""
         raise NotImplementedError("AsyncVersionedFunction.__call__ not yet implemented")
 
-    async def wrapped(self, *args: P.args, **kwargs: P.kwargs) -> AsyncTraceResult[R]:
+    async def wrapped(self, *args: P.args, **kwargs: P.kwargs) -> AsyncTracedResult[R]:
         """Returns a wrapper around the traced function's result for trace utilities."""
         raise NotImplementedError("AsyncVersionedFunction.wrapped not yet implemented")
 
