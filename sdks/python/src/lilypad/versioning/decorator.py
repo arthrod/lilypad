@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Awaitable, Callable, Generic, ParamSpec, TypeVar, overload
+from typing import Any
 
 from ..tracing import TraceResult
 from ..types import Versioned
@@ -79,6 +80,62 @@ class _VersionedWrapper(Generic[P, R]):
         raise NotImplementedError(
             "_VersionedWrapper.run_version_wrap not yet implemented"
         )
+
+    def wrap(self, *args: P.args, **kwargs: P.kwargs) -> Any:
+        """Execute the function with trace wrapping.
+
+        Args:
+            *args: Positional arguments for the wrapped function.
+            **kwargs: Keyword arguments for the wrapped function.
+
+        Returns:
+            TraceResult containing the function's response and metadata.
+
+        Raises:
+            NotImplementedError: This method is not yet implemented.
+        """
+        raise NotImplementedError("_VersionedWrapper.wrap not yet implemented")
+
+    def annotate(
+        self,
+        *,
+        label: str | None = None,
+        data: dict[str, Any] | None = None,
+        reasoning: str | None = None,
+    ) -> None:
+        """Add annotations to the versioned function.
+
+        Args:
+            label: Optional label for categorizing the annotation.
+            data: Optional dictionary containing annotation metadata.
+            reasoning: Optional string explaining the annotation reasoning.
+
+        Raises:
+            NotImplementedError: This method is not yet implemented.
+        """
+        raise NotImplementedError("_VersionedWrapper.annotate not yet implemented")
+
+    def tag(self, *tags: str) -> None:
+        """Apply version tags to the function.
+
+        Args:
+            *tags: Variable number of tag strings to apply.
+
+        Raises:
+            NotImplementedError: This method is not yet implemented.
+        """
+        raise NotImplementedError("_VersionedWrapper.tag not yet implemented")
+
+    def assign(self, *emails: str) -> None:
+        """Assign the versioned function to specified users.
+
+        Args:
+            *emails: Variable number of email addresses to assign to.
+
+        Raises:
+            NotImplementedError: This method is not yet implemented.
+        """
+        raise NotImplementedError("_VersionedWrapper.assign not yet implemented")
 
 
 @overload

@@ -299,6 +299,11 @@ class Span(SpanProtocol):
         """
         return self._is_noop
 
+    @property
+    def otel_span(self) -> otel_trace.Span | None:
+        """Get the underlying OpenTelemetry span."""
+        return self._span
+
 
 def span(name: str) -> Span:
     """Create a new span context manager.
