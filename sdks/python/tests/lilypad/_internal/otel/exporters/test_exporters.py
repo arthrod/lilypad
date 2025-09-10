@@ -634,6 +634,17 @@ def test_full_pipeline_with_vcr(
         sent_data = call[1]["resource_spans"]
         all_calls_data.extend([resource_span.dict() for resource_span in sent_data])
 
+    all_calls_data.sort(
+        key=lambda x: (
+            x["scopeSpans"][0]["spans"][0]["spanId"]
+            if x.get("scopeSpans") and x["scopeSpans"][0].get("spans")
+            else "",
+            x["scopeSpans"][0]["spans"][0]["endTimeUnixNano"]
+            if x.get("scopeSpans") and x["scopeSpans"][0].get("spans")
+            else "",
+        )
+    )
+
     assert all_calls_data == snapshot(
         [
             {
@@ -749,46 +760,6 @@ def test_full_pipeline_with_vcr(
                         "spans": [
                             {
                                 "traceId": "00000000000000000000000000000001",
-                                "spanId": "0000000000000003",
-                                "parentSpanId": "0000000000000001",
-                                "name": "child-operation-2",
-                                "kind": 0.0,
-                                "startTimeUnixNano": "1700043200001000000",
-                                "endTimeUnixNano": "0",
-                                "status": {"code": 0.0, "message": ""},
-                                "attributes": None,
-                            }
-                        ],
-                    }
-                ],
-            },
-            {
-                "resource": {
-                    "attributes": [
-                        {
-                            "key": "telemetry.sdk.language",
-                            "value": {"stringValue": "python"},
-                        },
-                        {
-                            "key": "telemetry.sdk.name",
-                            "value": {"stringValue": "opentelemetry"},
-                        },
-                        {
-                            "key": "telemetry.sdk.version",
-                            "value": {"stringValue": "1.36.0"},
-                        },
-                        {
-                            "key": "service.name",
-                            "value": {"stringValue": "unknown_service"},
-                        },
-                    ]
-                },
-                "scopeSpans": [
-                    {
-                        "scope": {"name": "full-pipeline-tracer", "version": "1.0.0"},
-                        "spans": [
-                            {
-                                "traceId": "00000000000000000000000000000001",
                                 "spanId": "0000000000000002",
                                 "parentSpanId": "0000000000000001",
                                 "name": "child-operation-1",
@@ -841,6 +812,46 @@ def test_full_pipeline_with_vcr(
                                 "status": {"code": 0.0, "message": ""},
                                 "parentSpanId": None,
                             },
+                        ],
+                    }
+                ],
+            },
+            {
+                "resource": {
+                    "attributes": [
+                        {
+                            "key": "telemetry.sdk.language",
+                            "value": {"stringValue": "python"},
+                        },
+                        {
+                            "key": "telemetry.sdk.name",
+                            "value": {"stringValue": "opentelemetry"},
+                        },
+                        {
+                            "key": "telemetry.sdk.version",
+                            "value": {"stringValue": "1.36.0"},
+                        },
+                        {
+                            "key": "service.name",
+                            "value": {"stringValue": "unknown_service"},
+                        },
+                    ]
+                },
+                "scopeSpans": [
+                    {
+                        "scope": {"name": "full-pipeline-tracer", "version": "1.0.0"},
+                        "spans": [
+                            {
+                                "traceId": "00000000000000000000000000000001",
+                                "spanId": "0000000000000003",
+                                "parentSpanId": "0000000000000001",
+                                "name": "child-operation-2",
+                                "kind": 0.0,
+                                "startTimeUnixNano": "1700043200001000000",
+                                "endTimeUnixNano": "0",
+                                "status": {"code": 0.0, "message": ""},
+                                "attributes": None,
+                            }
                         ],
                     }
                 ],

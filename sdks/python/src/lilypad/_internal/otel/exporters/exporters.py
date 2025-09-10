@@ -27,7 +27,7 @@ from ...._generated import (
     SpanStatus,
 )
 from ...._generated.client import Lilypad  # noqa: PLC2701
-from ...errors import LilypadException
+from ....errors import LilypadException
 
 logger = logging.getLogger(__name__)
 

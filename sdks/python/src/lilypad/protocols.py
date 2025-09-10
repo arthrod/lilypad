@@ -1,0 +1,30 @@
+"""Common protocols."""
+
+import inspect
+from typing import Protocol
+from typing_extensions import TypeIs
+
+from .types import P, R
+
+
+class SyncFunction(Protocol[P, R]):
+    """Protocol for synchronous callable functions."""
+
+    def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
+        """The function's required synchronous call method."""
+        ...
+
+
+class AsyncFunction(Protocol[P, R]):
+    """Protocol for asynchronous callable functions."""
+
+    async def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
+        """The function's required asynchronous call method."""
+        ...
+
+
+def fn_is_async(
+    fn: SyncFunction[P, R] | AsyncFunction[P, R],
+) -> TypeIs[AsyncFunction[P, R]]:
+    """Type check to determine if a given function is asynchronous."""
+    return inspect.iscoroutinefunction(fn)
