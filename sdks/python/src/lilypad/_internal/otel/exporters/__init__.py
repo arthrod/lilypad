@@ -5,24 +5,21 @@ This package provides a two-phase export system for OpenTelemetry tracing:
 2. Batched end event transmission for efficiency
 """
 
-from .processors import LilypadSpanProcessor
-from .exporters import ImmediateStartExporter, LilypadOTLPExporter
-from .transport import (
-    TelemetryTransport,
-    TransportError,
+from .exporters import (
+    LilypadOTLPExporter,
     NetworkError,
     RateLimitError,
 )
+from .processors import LilypadSpanProcessor
 from .types import (
+    Link,
+    SpanContextDict,
     SpanEvent,
     SpanEventType,
     Status,
-    SpanContextDict,
-    Link,
 )
 
 __all__ = [
-    "ImmediateStartExporter",
     "LilypadOTLPExporter",
     "LilypadSpanProcessor",
     "Link",
@@ -32,6 +29,4 @@ __all__ = [
     "SpanEvent",
     "SpanEventType",
     "Status",
-    "TelemetryTransport",
-    "TransportError",
 ]
