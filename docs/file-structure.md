@@ -9,6 +9,7 @@ lilypad/
 ├── src/                    # Frontend React application
 ├── worker/                 # Backend Cloudflare Workers
 ├── db/                     # Database configuration
+├── sdks/                   # Client SDKs
 ├── docs/                   # Documentation
 ├── public/                 # Static assets
 ├── docker/                 # Docker development environment
@@ -153,6 +154,35 @@ db/
 - **Schema-first design**: Organized table definitions with proper foreign key relationships
 - **Migration system**: Version-controlled database schema changes
 - **Vitest**: Test runner with comprehensive test coverage and isolated test environment
+
+## Client SDKs (`sdks/`)
+
+Client SDKs for interacting with the Lilypad API, combining auto-generated and manually written code.
+
+```text
+sdks/
+├── fern/                  # Fern configuration and OpenAPI specs
+│   ├── fern.config.json      # Fern CLI configuration
+│   ├── generators.yml        # SDK generator configuration
+│   ├── openapi.json          # OpenAPI specification (generated)
+│   └── openapi-overrides.yml # SDK method name overrides
+└─── python/                # Python SDK
+    ├── src/
+    │   └── lilypad/
+    │       ├── _generated/   # Auto-generated SDK code
+    │       ├── _internal/    # Internal instrumentation code
+    │       ├── versioning/   # SDK versioning utilities
+    │       ├── __init__.py   # Package initialization
+    │       └── configuration.py # SDK configuration
+    ├── examples/           # Example usage scripts
+    └── tests/              # SDK tests
+```
+
+**Tooling Choices**:
+
+- **Fern**: SDK generation from OpenAPI specification
+- **OpenAPI 3.1**: API specification format
+- **Automatic generation**: CI/CD validation of SDK generation
 
 ## Static Assets (`public/`)
 
