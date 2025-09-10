@@ -1,4 +1,4 @@
-"""The `BaseInstrumentor` abstract class for instrumenting provider clients."""
+"""The `BaseInstrumentor` abstract class for instrumenting LLM provider clients."""
 
 import logging
 from abc import ABC, abstractmethod
@@ -23,9 +23,9 @@ from .types import (
     AsyncStreamContextManager,
     BoundAsyncMethod,
     BoundMethod,
-    ChunkT,
     ChoiceDelta,
     ChoiceEvent,
+    ChunkT,
     ClientT,
     GenAIRequestAttributes,
     GenAIResponseAttributes,
