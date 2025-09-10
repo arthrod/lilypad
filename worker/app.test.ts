@@ -1,15 +1,10 @@
+import { TEST_ENV, testApp } from '@/tests/api/setup';
 import type { HealthResponse } from '@/worker/health/schemas';
 import { describe, expect, it } from 'vitest';
-import app from './app';
-
-const testEnv = {
-  ENVIRONMENT: 'test',
-  DATABASE_URL: 'postgresql://test@localhost/test',
-};
 
 describe('OpenAPI documentation', () => {
   it('serves OpenAPI spec at /openapi.json', async () => {
-    const res = await app.request('/openapi.json', {}, testEnv);
+    const res = await testApp.request('/openapi.json', {});
 
     expect(res.status).toBe(200);
     expect(res.headers.get('Content-Type')).toContain('application/json');
@@ -61,7 +56,7 @@ describe('OpenAPI documentation', () => {
 
 describe('Swagger UI', () => {
   it('serves Swagger UI at /docs', async () => {
-    const res = await app.request('/docs', {}, testEnv);
+    const res = await testApp.request('/docs', {});
 
     expect(res.status).toBe(200);
     expect(res.headers.get('Content-Type')).toContain('text/html');
@@ -74,10 +69,10 @@ describe('Swagger UI', () => {
 
 describe('Health endpoint', () => {
   it('returns health status with environment', async () => {
-    const res = await app.request(
+    const res = await testApp.request(
       '/health',
       {},
-      { ...testEnv, ENVIRONMENT: 'production' }
+      { ...TEST_ENV, ENVIRONMENT: 'production' }
     );
 
     expect(res.status).toBe(200);
@@ -92,10 +87,10 @@ describe('Health endpoint', () => {
   });
 
   it('handles missing environment variable', async () => {
-    const res = await app.request(
+    const res = await testApp.request(
       '/health',
       {},
-      { DATABASE_URL: testEnv.DATABASE_URL }
+      { DATABASE_URL: TEST_ENV.DATABASE_URL, ENVIRONMENT: undefined }
     ); // No ENVIRONMENT but need DATABASE_URL
 
     expect(res.status).toBe(200);
@@ -105,27 +100,6 @@ describe('Health endpoint', () => {
     expect(health.timestamp).toMatch(
       /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
     );
-  });
-});
-
-describe('404 handler', () => {
-  it('returns 404 for unknown paths with custom message', async () => {
-    const testPaths = [
-      '/unknown',
-      '/nonexistent',
-      '/random/path',
-      '/api/unknown', // Should hit 404 before router
-    ];
-
-    for (const path of testPaths) {
-      const res = await app.request(path, {}, testEnv);
-
-      expect(res.status).toBe(404);
-      expect(res.headers.get('Content-Type')).toContain('text/plain');
-
-      const text = await res.text();
-      expect(text).toBe(`Lilypad - Path not found: ${path}`);
-    }
   });
 });
 

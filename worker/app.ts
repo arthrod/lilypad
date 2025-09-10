@@ -59,8 +59,6 @@ app.route('/api', apiRouter);
 
 app.openapi(healthRoute, handleHealth);
 
-app.notFound((c) => {
-  return c.text(`Lilypad - Path not found: ${c.req.path}`, 404);
-});
+app.notFound((c) => c.text(`Lilypad - Path not found: ${c.req.path}`, 404));
 
 export default app;

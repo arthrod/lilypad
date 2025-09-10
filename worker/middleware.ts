@@ -6,15 +6,17 @@ export const corsMiddleware = createMiddleware(async (c, next) => {
     origin: (origin) => {
       let allowedOrigins: string[] = [];
 
-      if (c.env.ENVIRONMENT === 'production') {
+      const environment = c.env?.ENVIRONMENT || process.env.ENVIRONMENT;
+
+      if (environment === 'production') {
         allowedOrigins = [
           'https://mirascope.com',
           'https://www.mirascope.com',
           'https://v1.lilypad.mirascope.com',
         ];
-      } else if (c.env.ENVIRONMENT === 'staging') {
+      } else if (environment === 'staging') {
         allowedOrigins = ['https://staging.lilypad.mirascope.com'];
-      } else if (c.env.ENVIRONMENT === 'preview') {
+      } else if (environment === 'preview') {
         allowedOrigins = ['https://staging.lilypad.mirascope.com'];
 
         // Allow PR preview URLs
@@ -24,7 +26,7 @@ export const corsMiddleware = createMiddleware(async (c, next) => {
         ) {
           return origin;
         }
-      } else if (c.env.ENVIRONMENT === 'local') {
+      } else if (environment === 'local') {
         if (
           !origin ||
           origin.includes('localhost') ||
