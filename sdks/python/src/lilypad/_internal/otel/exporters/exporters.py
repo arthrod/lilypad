@@ -110,9 +110,9 @@ class LilypadOTLPExporter(SpanExporter):
             try:
                 otlp_data = self._convert_spans_to_otlp(spans)
 
-                if not hasattr(self.client, "telemetry"):
+                if not hasattr(self.client, "traces"):
                     logger.error(
-                        "Lilypad client does not have telemetry endpoint - spans cannot be exported"
+                        "Lilypad client does not have traces endpoint - spans cannot be exported"
                     )
                     return SpanExportResult.FAILURE
 
@@ -273,7 +273,7 @@ class LilypadOTLPExporter(SpanExporter):
             kind=span.kind.value if span.kind else 0,
             start_time_unix_nano=str(span.start_time) if span.start_time else "0",
             end_time_unix_nano=str(span.end_time) if span.end_time else "0",
-            attributes=attributes,
+            attributes=attributes or None,
             status=status,
         )
 

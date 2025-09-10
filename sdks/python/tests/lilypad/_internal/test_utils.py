@@ -1,13 +1,14 @@
 """Test utilities for lilypad._internal.utils"""
 
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import orjson
 
 from lilypad._internal.utils import json_dumps
 
 
-def test_json_dumps_uses_correct_orjson_options() -> None:
+@patch("orjson.dumps")
+def test_json_dumps_uses_correct_orjson_options(mock_dumps: Mock) -> None:
     """Test that json_dumps uses the correct orjson options and returns a UTF-8 string."""
     test_data = {"key": "value", "number": 42}
 
@@ -19,12 +20,11 @@ def test_json_dumps_uses_correct_orjson_options() -> None:
         | orjson.OPT_SERIALIZE_UUID
     )
 
-    with patch("orjson.dumps") as mock_dumps:
-        mock_dumps.return_value = b'{"key":"value","number":42}'
+    mock_dumps.return_value = b'{"key":"value","number":42}'
 
-        result = json_dumps(test_data)
+    result = json_dumps(test_data)
 
-        mock_dumps.assert_called_once_with(test_data, option=expected_options)
+    mock_dumps.assert_called_once_with(test_data, option=expected_options)
 
-        assert isinstance(result, str)
-        assert result == '{"key":"value","number":42}'
+    assert isinstance(result, str)
+    assert result == '{"key":"value","number":42}'
