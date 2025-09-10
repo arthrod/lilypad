@@ -27,33 +27,8 @@ from ...._generated import (
     SpanStatus,
 )
 from ...._generated.client import Lilypad  # noqa: PLC2701
-from ....errors import LilypadException
 
 logger = logging.getLogger(__name__)
-
-
-class ExportError(LilypadException):
-    """Base exception for export-related errors."""
-
-    pass
-
-
-class NetworkError(ExportError):
-    """Network-related export errors."""
-
-    pass
-
-
-class RateLimitError(ExportError):
-    """Rate limiting errors from the server.
-
-    Attributes:
-        retry_after: Optional seconds to wait before retrying
-    """
-
-    def __init__(self, message: str, retry_after: float | None = None):
-        super().__init__(message)
-        self.retry_after = retry_after
 
 
 class LilypadOTLPExporter(SpanExporter):
@@ -304,7 +279,6 @@ class LilypadOTLPExporter(SpanExporter):
 
     def shutdown(self) -> None:
         """Shutdown the exporter and clean up resources."""
-        pass
 
     def force_flush(self, timeout_millis: int = 30000) -> bool:
         """Force flush any pending data.

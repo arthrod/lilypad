@@ -10,7 +10,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 
 from lilypad import trace
 
-from ._internal.otel.test_utils import extract_span_data
+from .otel.test_utils import extract_span_data
 
 
 def test_trace_sync_local(span_exporter: InMemorySpanExporter):
@@ -34,7 +34,7 @@ def test_trace_sync_local(span_exporter: InMemorySpanExporter):
                 "lilypad.type": "trace",
                 "lilypad.fn.qualname": "f",
                 "lilypad.fn.is_async": False,
-                "lilypad.fn.module": "tests.lilypad.test_tracing",
+                "lilypad.fn.module": "tests.lilypad._internal.test_tracing",
                 "lilypad.trace.tags": ("local", "unit"),
                 "lilypad.trace.arg_types": '{"x":"int"}',
                 "lilypad.trace.arg_values": '{"x":3}',
@@ -65,7 +65,7 @@ def test_trace_with_no_tags(span_exporter: InMemorySpanExporter):
                 "lilypad.type": "trace",
                 "lilypad.fn.qualname": "add",
                 "lilypad.fn.is_async": False,
-                "lilypad.fn.module": "tests.lilypad.test_tracing",
+                "lilypad.fn.module": "tests.lilypad._internal.test_tracing",
                 "lilypad.trace.arg_types": '{"a":"int","b":"int"}',
                 "lilypad.trace.arg_values": '{"a":2,"b":3}',
                 "lilypad.trace.output": 5,
@@ -203,7 +203,7 @@ async def test_trace_async_function(span_exporter: InMemorySpanExporter):
                 "lilypad.type": "trace",
                 "lilypad.fn.qualname": "async_add",
                 "lilypad.fn.is_async": True,
-                "lilypad.fn.module": "tests.lilypad.test_tracing",
+                "lilypad.fn.module": "tests.lilypad._internal.test_tracing",
                 "lilypad.trace.tags": ("async", "test"),
                 "lilypad.trace.arg_types": '{"a":"int","b":"int"}',
                 "lilypad.trace.arg_values": '{"a":3,"b":4}',

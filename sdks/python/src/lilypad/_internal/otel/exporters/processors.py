@@ -10,7 +10,7 @@ from opentelemetry.context import Context
 from opentelemetry.sdk.trace import ReadableSpan, SpanProcessor
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
 
-from lilypad._internal.otel.exporters.exporters import LilypadOTLPExporter
+from .exporters import LilypadOTLPExporter
 
 
 class LilypadSpanProcessor(SpanProcessor):

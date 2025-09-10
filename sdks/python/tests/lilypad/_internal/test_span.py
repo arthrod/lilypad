@@ -9,7 +9,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from opentelemetry.trace import ProxyTracerProvider
 
 import lilypad
-from ._internal.otel.test_utils import extract_span_data
+from .otel.test_utils import extract_span_data
 
 
 def test_noop_span_basic() -> None:

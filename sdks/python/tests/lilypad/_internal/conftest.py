@@ -1,6 +1,6 @@
-"""Common fixtures for OpenTelemetry instrumentation tests.
+"""Common fixtures for internal tests.
 
-This module provides shared fixtures that can be used across all OTel test modules.
+This module provides shared fixtures that can be used across all _internal test modules.
 """
 
 from typing import Generator
@@ -28,7 +28,8 @@ def span_exporter() -> Generator[InMemorySpanExporter, None, None]:
         provider = current_provider
     exporter = InMemorySpanExporter()
     processor = SimpleSpanProcessor(exporter)
-    provider.add_span_processor(processor)  # type: ignore[attr-defined]
+    if isinstance(provider, TracerProvider):
+        provider.add_span_processor(processor)
 
     exporter.clear()
     yield exporter

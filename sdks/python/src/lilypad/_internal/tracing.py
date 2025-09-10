@@ -16,8 +16,8 @@ from typing import (
     overload,
 )
 
-from lilypad._internal.utils import get_qualified_name, json_dumps
-from lilypad.spans import Span
+from .utils import get_qualified_name, json_dumps
+from .spans import Span
 
 from .protocols import AsyncFunction, SyncFunction, fn_is_async
 from .types import Jsonable, P, R
