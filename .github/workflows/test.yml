@@ -66,7 +66,6 @@ jobs:
   test-python-sdk:
     name: Test Python SDK (Python ${{ matrix.python-version }})
     needs: changes
-    if: ${{ needs.changes.outputs.python-sdk == 'true' }}
     runs-on: ${{ matrix.os }}
 
     strategy:
@@ -81,6 +80,12 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Early exit if no Python SDK changes
+        if: ${{ needs.changes.outputs.python-sdk != 'true' }}
+        run: |
+          echo "No Python SDK changes detected, skipping tests for Python ${{ matrix.python-version }}"
+          exit 0
 
       - name: Install uv
         uses: astral-sh/setup-uv@v6

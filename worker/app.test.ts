@@ -1,4 +1,4 @@
-import type { HealthResponse } from '@/worker/schemas';
+import type { HealthResponse } from '@/worker/health/schemas';
 import { describe, expect, it } from 'vitest';
 import app from './app';
 
@@ -44,6 +44,11 @@ describe('OpenAPI documentation', () => {
       {
         name: 'API',
         description: 'Core API endpoints',
+      },
+      {
+        name: 'Telemetry',
+        description:
+          'Internal API for OpenTelemetry trace collection endpoints (debug)',
       },
     ]);
 

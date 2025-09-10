@@ -1,7 +1,6 @@
 import { createRoute } from '@hono/zod-openapi';
 import { HealthResponseSchema } from './schemas';
 
-// Health check route definition
 export const healthRoute = createRoute({
   method: 'get',
   path: '/health',
