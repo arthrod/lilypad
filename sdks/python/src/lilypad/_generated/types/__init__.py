@@ -2,6 +2,8 @@
 
 # isort: skip_file
 
+from .dependency_info import DependencyInfo
+from .function import Function
 from .instrumentation_scope import InstrumentationScope
 from .key_value import KeyValue
 from .key_value_value import KeyValueValue
@@ -14,6 +16,8 @@ from .trace_response import TraceResponse
 from .trace_response_partial_success import TraceResponsePartialSuccess
 
 __all__ = [
+    "DependencyInfo",
+    "Function",
     "InstrumentationScope",
     "KeyValue",
     "KeyValueValue",

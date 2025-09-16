@@ -5,6 +5,7 @@ import typing
 import httpx
 from .core.client_wrapper import AsyncClientWrapper, SyncClientWrapper
 from .environment import LilypadEnvironment
+from .functions.client import AsyncFunctionsClient, FunctionsClient
 from .health.client import AsyncHealthClient, HealthClient
 from .traces.client import AsyncTracesClient, TracesClient
 
@@ -65,6 +66,7 @@ class Lilypad:
             timeout=_defaulted_timeout,
         )
         self.traces = TracesClient(client_wrapper=self._client_wrapper)
+        self.functions = FunctionsClient(client_wrapper=self._client_wrapper)
         self.health = HealthClient(client_wrapper=self._client_wrapper)
 
 
@@ -124,6 +126,7 @@ class AsyncLilypad:
             timeout=_defaulted_timeout,
         )
         self.traces = AsyncTracesClient(client_wrapper=self._client_wrapper)
+        self.functions = AsyncFunctionsClient(client_wrapper=self._client_wrapper)
         self.health = AsyncHealthClient(client_wrapper=self._client_wrapper)
 
 

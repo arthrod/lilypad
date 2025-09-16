@@ -3,6 +3,8 @@
 # isort: skip_file
 
 from .types import (
+    DependencyInfo,
+    Function,
     InstrumentationScope,
     KeyValue,
     KeyValueValue,
@@ -14,8 +16,8 @@ from .types import (
     TraceResponse,
     TraceResponsePartialSuccess,
 )
-from .errors import BadRequestError, InternalServerError
-from . import health, traces
+from .errors import BadRequestError, InternalServerError, NotFoundError
+from . import functions, health, traces
 from .client import AsyncLilypad, Lilypad
 from .environment import LilypadEnvironment
 from .health import HealthCheckResponse
@@ -23,6 +25,8 @@ from .health import HealthCheckResponse
 __all__ = [
     "AsyncLilypad",
     "BadRequestError",
+    "DependencyInfo",
+    "Function",
     "HealthCheckResponse",
     "InstrumentationScope",
     "InternalServerError",
@@ -30,6 +34,7 @@ __all__ = [
     "KeyValueValue",
     "Lilypad",
     "LilypadEnvironment",
+    "NotFoundError",
     "Resource",
     "ResourceSpans",
     "ScopeSpans",
@@ -37,6 +42,7 @@ __all__ = [
     "SpanStatus",
     "TraceResponse",
     "TraceResponsePartialSuccess",
+    "functions",
     "health",
     "traces",
 ]
