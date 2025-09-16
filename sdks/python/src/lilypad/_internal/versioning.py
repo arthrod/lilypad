@@ -2,20 +2,28 @@
 
 from __future__ import annotations
 
+import logging
+from collections.abc import Generator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, NewType, overload, Any
+from typing import Any, NewType, overload
 
+from .._generated.errors.not_found_error import NotFoundError
+from .._generated.types.dependency_info import DependencyInfo
+from .client import get_async_client, get_sync_client
 from .closure import Closure
 from .protocols import AsyncFunction, SyncFunction, fn_is_async
+from .spans import Span
 from .tracing import (
+    AsyncTracedResult,
     BaseAsyncTracedFunction,
     BaseSyncTracedFunction,
+    TracedResult,
     _BaseTracedFunction,
 )
 from .types import P, R
 
-if TYPE_CHECKING:
-    from .tracing import AsyncTracedResult, TracedResult
+logger = logging.getLogger(__name__)
 
 
 VersionId = NewType("VersionId", str)
@@ -31,6 +39,29 @@ VersionRef = NewType("VersionRef", str)
 # so we'll just need to replicate that functionality here when we get there.
 
 
+@dataclass(kw_only=True, frozen=True)
+class VersionedResult(TracedResult[R]):
+    """Per-call handle returned by `.wrapped()` methods for versioned functions.
+
+    Provides access to the result and per-call operations for annotation,
+    tagging, and assignment within a specific trace span context.
+    """
+
+    function_uuid: str | None = None
+
+
+@dataclass(kw_only=True, frozen=True)
+class AsyncVersionedResult(AsyncTracedResult[R]):
+    """Per-call handle returned by async `.wrapped()` methods for versioned functions.
+
+    Provides access to the result and per-call operations for annotation,
+    tagging, and assignment within a specific trace span context.
+    """
+
+    function_uuid: str | None = None
+
+
+@dataclass(kw_only=True)
 class _BaseVersionedFunction(_BaseTracedFunction[P, R, Any]):
     """Base class for versioned functions."""
 
@@ -39,6 +70,16 @@ class _BaseVersionedFunction(_BaseTracedFunction[P, R, Any]):
     def __post_init__(self) -> None:
         super().__post_init__()
         self.closure = Closure.from_fn(self.fn)
+
+    @contextmanager
+    def _versioned_span(
+        self, function_uuid: str | None, *args: P.args, **kwargs: P.kwargs
+    ) -> Generator[Span, None, None]:
+        with super()._span(*args, **kwargs) as span:
+            span.set(function_hash=self.closure.hash)
+            if function_uuid:
+                span.set(function_uuid=function_uuid)
+            yield span
 
 
 @dataclass(kw_only=True)
@@ -51,9 +92,13 @@ class VersionedFunction(_BaseVersionedFunction[P, R], BaseSyncTracedFunction[P, 
         A new version will be created if none yet exists for the specific version of
         this function that's being run.
         """
-        raise NotImplementedError("VersionedFunction.__call__ not yet implemented")
+        function_uuid = self._ensure_registration()
+        with self._versioned_span(function_uuid, *args, **kwargs) as span:
+            result = self.fn(*args, **kwargs)
+            self._record_result(span, result)
+            return result
 
-    def wrapped(self, *args: P.args, **kwargs: P.kwargs) -> TracedResult[R]:
+    def wrapped(self, *args: P.args, **kwargs: P.kwargs) -> VersionedResult[R]:
         """Return a wrapper around the executed function's result for trace utilities.
 
         Args:
@@ -63,11 +108,52 @@ class VersionedFunction(_BaseVersionedFunction[P, R], BaseSyncTracedFunction[P, 
         Returns:
             A TraceResult containing the function result and trace context.
         """
-        raise NotImplementedError("VersionedFunction.wrapped not yet implemented")
+        function_uuid = self._ensure_registration()
+        with self._versioned_span(function_uuid, *args, **kwargs) as span:
+            result = self.fn(*args, **kwargs)
+            self._record_result(span, result)
+            return VersionedResult(
+                result=result,
+                span=span,
+                function_uuid=function_uuid,
+            )
 
     def get_version(self, version: VersionId) -> VersionedFunction:
         """Returns the specific version of this function requested."""
         raise NotImplementedError("VersionedFunction.get_version not yet implemented")
+
+    def _ensure_registration(self) -> str | None:
+        """Returns function UUID after ensuring registration with API."""
+        try:
+            client = get_sync_client()
+        except Exception as e:
+            logger.warning(f"Failed to get client for function registration: {e}")
+            return None
+
+        try:
+            existing = client.functions.get_function_by_hash(self.closure.hash)
+            logger.debug(f"Found existing function: {existing.uuid_}")
+            return existing.uuid_
+        except NotFoundError:
+            try:
+                response = client.functions.create_a_new_function_version(
+                    code=self.closure.code,
+                    hash=self.closure.hash,
+                    name=self.closure.name,
+                    signature=self.closure.signature,
+                    dependencies={
+                        name: DependencyInfo.model_validate(dependency)
+                        for name, dependency in self.closure.dependencies.items()
+                    },
+                )
+                logger.debug(f"Created new function: {response.uuid_}")
+                return response.uuid_
+            except Exception as e:
+                logger.warning(f"Failed to create function version: {e}")
+                return None
+        except Exception as e:
+            logger.warning(f"Failed to check existing function: {e}")
+            return None
 
 
 @dataclass(kw_only=True)
@@ -77,18 +163,65 @@ class AsyncVersionedFunction(
     """Wrapper for asynchronous functions with versioning capabilities."""
 
     async def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
-        """Returns the result of the traced function."""
-        raise NotImplementedError("AsyncVersionedFunction.__call__ not yet implemented")
+        """Returns the response of the traced function."""
+        function_uuid = await self._ensure_registration()
+        with self._versioned_span(function_uuid, *args, **kwargs) as span:
+            result = await self.fn(*args, **kwargs)
+            self._record_result(span, result)
+            return result
 
-    async def wrapped(self, *args: P.args, **kwargs: P.kwargs) -> AsyncTracedResult[R]:
+    async def wrapped(
+        self, *args: P.args, **kwargs: P.kwargs
+    ) -> AsyncVersionedResult[R]:
         """Returns a wrapper around the traced function's result for trace utilities."""
-        raise NotImplementedError("AsyncVersionedFunction.wrapped not yet implemented")
+        function_uuid = await self._ensure_registration()
+        with self._versioned_span(function_uuid, *args, **kwargs) as span:
+            result = await self.fn(*args, **kwargs)
+            self._record_result(span, result)
+            return AsyncVersionedResult(
+                result=result,
+                span=span,
+                function_uuid=function_uuid,
+            )
 
     async def get_version(self, version: VersionId) -> VersionedFunction:
         """Returns the specific version of this function using an `AsyncLilypad` client."""
         raise NotImplementedError(
             "AsyncVersionedFunction.get_version not yet implemented"
         )
+
+    async def _ensure_registration(self) -> str | None:
+        """Returns function UUID after ensuring registration with API."""
+        try:
+            client = get_async_client()
+        except Exception as e:
+            logger.warning(f"Failed to get client for function registration: {e}")
+            return None
+
+        try:
+            existing = await client.functions.get_function_by_hash(self.closure.hash)
+            logger.debug(f"Found existing function: {existing.uuid_}")
+            return existing.uuid_
+        except NotFoundError:
+            try:
+                response = await client.functions.create_a_new_function_version(
+                    code=self.closure.code,
+                    hash=self.closure.hash,
+                    name=self.closure.name,
+                    signature=self.closure.signature,
+                    dependencies={
+                        name: DependencyInfo.model_validate(dependency)
+                        for name, dependency in self.closure.dependencies.items()
+                    },
+                )
+                logger.debug(f"Created new function: {response.uuid_}")
+                return response.uuid_
+            except Exception as e:
+                logger.warning(f"Failed to create function version: {e}")
+                return None
+        except Exception as e:
+            logger.warning(f"Failed to check existing function: {e}")
+            return None
 
 
 @dataclass(kw_only=True)
@@ -157,7 +290,7 @@ def version(
 
     Args:
         __fn: The function to version (when used without parentheses).
-        tag: Optional version tag for this function.
+        tags: Optional version tags for this function.
 
     Returns:
         A versioned callable or a decorator function.
@@ -170,7 +303,7 @@ def version(
         ```
 
         ```python
-        @version(tag="v1.0")
+        @version(tags=["v1.0"])
         async def process() -> str:
             return "processed"
         ```
