@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, NewType, overload
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, NewType, overload, Any
 
+from .closure import Closure
 from .protocols import AsyncFunction, SyncFunction, fn_is_async
-from .tracing import BaseAsyncTracedFunction, BaseSyncTracedFunction
+from .tracing import (
+    BaseAsyncTracedFunction,
+    BaseSyncTracedFunction,
+    _BaseTracedFunction,
+)
 from .types import P, R
 
 if TYPE_CHECKING:
@@ -26,8 +31,18 @@ VersionRef = NewType("VersionRef", str)
 # so we'll just need to replicate that functionality here when we get there.
 
 
+class _BaseVersionedFunction(_BaseTracedFunction[P, R, Any]):
+    """Base class for versioned functions."""
+
+    closure: Closure = field(init=False)
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        self.closure = Closure.from_fn(self.fn)
+
+
 @dataclass(kw_only=True)
-class VersionedFunction(BaseSyncTracedFunction[P, R]):
+class VersionedFunction(_BaseVersionedFunction[P, R], BaseSyncTracedFunction[P, R]):
     """Wrapper for synchronous functions with versioning capabilities."""
 
     def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
@@ -56,7 +71,9 @@ class VersionedFunction(BaseSyncTracedFunction[P, R]):
 
 
 @dataclass(kw_only=True)
-class AsyncVersionedFunction(BaseAsyncTracedFunction[P, R]):
+class AsyncVersionedFunction(
+    _BaseVersionedFunction[P, R], BaseAsyncTracedFunction[P, R]
+):
     """Wrapper for asynchronous functions with versioning capabilities."""
 
     async def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
