@@ -4,8 +4,7 @@ from contextlib import suppress
 
 from ._internal.client import AsyncLilypad, Lilypad
 from ._internal.configuration import CryptoIdGenerator, configure
-from ._internal.settings import settings
-from .errors import (
+from ._internal.errors import (
     ConfigurationError,
     LilypadException,
     NotFoundError,
@@ -13,9 +12,10 @@ from .errors import (
     SpanNotFoundError,
     VersionResolutionError,
 )
-from .spans import span
-from .tracing import trace
-from .versioning import version
+from ._internal.settings import settings
+from ._internal.spans import span, Span
+from ._internal.tracing import trace
+from ._internal.versioning import version
 
 with suppress(ImportError):
     from ._internal.otel import instrument_openai
@@ -31,6 +31,7 @@ __all__ = [
     "LilypadException",
     "NotFoundError",
     "RemoteExecutionError",
+    "Span",
     "SpanNotFoundError",
     "VersionResolutionError",
     "configure",
