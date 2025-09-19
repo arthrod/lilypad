@@ -157,6 +157,59 @@
           }
         },
         "required": ["resourceSpans"]
+      },
+      "DependencyInfo": {
+        "type": "object",
+        "properties": {
+          "version": { "type": "string" },
+          "extras": {
+            "type": "array",
+            "nullable": true,
+            "items": { "type": "string" }
+          }
+        },
+        "required": ["version", "extras"]
+      },
+      "Function": {
+        "type": "object",
+        "properties": {
+          "uuid": { "type": "string", "format": "uuid" },
+          "code": { "type": "string" },
+          "hash": { "type": "string" },
+          "name": { "type": "string" },
+          "signature": { "type": "string" },
+          "dependencies": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/DependencyInfo"
+            }
+          }
+        },
+        "required": [
+          "uuid",
+          "code",
+          "hash",
+          "name",
+          "signature",
+          "dependencies"
+        ]
+      },
+      "CreateFunctionRequest": {
+        "type": "object",
+        "properties": {
+          "code": { "type": "string" },
+          "hash": { "type": "string" },
+          "name": { "type": "string" },
+          "signature": { "type": "string" },
+          "dependencies": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/DependencyInfo"
+            },
+            "default": {}
+          }
+        },
+        "required": ["code", "hash", "name", "signature"]
       }
     },
     "parameters": {}
@@ -184,6 +237,59 @@
             }
           },
           "400": { "description": "Invalid request format" },
+          "500": { "description": "Internal server error" }
+        }
+      }
+    },
+    "/api/v1/functions": {
+      "post": {
+        "tags": ["Functions"],
+        "summary": "Create a new function version",
+        "description": "Creates a new function version with the provided code, hash, and metadata",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateFunctionRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Function created successfully",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Function" }
+              }
+            }
+          },
+          "400": { "description": "Invalid request format" },
+          "500": { "description": "Internal server error" }
+        }
+      }
+    },
+    "/api/v1/functions/{function_hash}": {
+      "get": {
+        "tags": ["Functions"],
+        "summary": "Get function by hash",
+        "description": "Retrieves a function by its hash",
+        "parameters": [
+          {
+            "schema": { "type": "string" },
+            "required": true,
+            "name": "function_hash",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Function retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Function" }
+              }
+            }
+          },
+          "404": { "description": "Function not found" },
           "500": { "description": "Internal server error" }
         }
       }
