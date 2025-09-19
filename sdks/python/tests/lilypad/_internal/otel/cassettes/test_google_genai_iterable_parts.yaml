@@ -1,0 +1,51 @@
+interactions:
+- request:
+    body: '{"contents": [{"parts": [{"text": "What is 5 times 7?"}], "role": "user"}],
+      "generationConfig": {"maxOutputTokens": 50}}'
+    headers:
+      content-length:
+      - '120'
+      content-type:
+      - application/json
+      x-goog-api-client:
+      - google-genai-sdk/1.38.0 gl-python/3.13.3
+    method: POST
+    uri: https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent
+  response:
+    body:
+      string: !!binary |
+        H4sIAAAAAAAC/61RTU/DMAy991dEObMqbdeycUOAEGLAYBUgPg4Z9bqINumabAJV/e9L2rVLOZND
+        ZPk9+9nPlYMQ/qI8YQlVIPEZetcZhKrmN5jgCrjSQJfSyYKW6shtX2XFmqLgxxThECmWg0SniEkU
+        hO4Hxxax7uPPk2P7UmRganORQNbR646AV4wzuX4CKgU3tEX8MMc9SnfpTKRFKZZmwhFxCSFR4Id+
+        FAZTP4o8Mh37TifeyOKtpCncgaLaBNqvinWTvFCx+AZ+IbaNCZNWx7JsAHvkgCuhaDaEulKrq7zU
+        miyzrbRc1uvTjKlfs2N89RpjyyI1GKqzyLGc/DviP2l5ZCjmHC7THusZSsnaq6SQ6zuNfJeMVhmV
+        66YjLkEWgku4SQznfrza0dnu+vxts/RgMt/I28XLI3ZqZw/OsZiGmAIAAA==
+    headers:
+      Alt-Svc:
+      - h3=":443"; ma=2592000,h3-29=":443"; ma=2592000
+      Content-Encoding:
+      - gzip
+      Content-Type:
+      - application/json; charset=UTF-8
+      Date:
+      - Wed, 15 Oct 2025 11:36:23 GMT
+      Server:
+      - scaffolding on HTTPServer2
+      Server-Timing:
+      - gfet4t7; dur=893
+      Transfer-Encoding:
+      - chunked
+      Vary:
+      - Origin
+      - X-Origin
+      - Referer
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - '0'
+    status:
+      code: 200
+      message: OK
+version: 1

@@ -1,0 +1,57 @@
+interactions:
+- request:
+    body: '{"contents": [{"parts": [{"thought": true}], "role": "user"}, {"parts":
+      [{"thoughtSignature": "bV9zaWc=", "text": "OK"}, {"videoMetadata": {"fps": 24.0,
+      "endOffset": "1s", "startOffset": "0s"}, "fileData": {"fileUri": "https://www.youtube.com/watch?v=pqBqdNIPrbo",
+      "mimeType": "video/mp4"}}, {"executableCode": {"code": "print(1)", "language":
+      "PYTHON"}}, {"codeExecutionResult": {"outcome": "OUTCOME_OK"}}], "role": "model"},
+      {"parts": [{"text": "Add"}, {"functionCall": {"args": {"a": 4, "b": 5}, "name":
+      "multiply"}}], "role": "user"}], "generationConfig": {"maxOutputTokens": 50}}'
+    headers:
+      content-length:
+      - '584'
+      content-type:
+      - application/json
+      x-goog-api-client:
+      - google-genai-sdk/1.38.0 gl-python/3.13.3
+    method: POST
+    uri: https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent
+  response:
+    body:
+      string: !!binary |
+        H4sIAAAAAAAC/41S0W6CMBR95ytInzQRAkw7XbIHN30gm2GZaJbMRasU7FZaQquZMf77CgxEFxd5
+        KDf3nnvOvafda7oOVogFJEASC3Cnv6uMru/zM6txJjGTqlCmVDJBqTxii29fixVE4u+sCXhP5owt
+        FgvJOZ2veIBnLEkJk40Ah2hD5RwlxIxVQBK6ayD9Xm+39KX6dZrNvBHUeA9V/NE6TpNyijOpWLHT
+        En4oASAkjIj1K0aCsww29r0XUFXRNnrmUZLyZbaQYZmWBW/ajm3dwh60ew602j2t1M5VwUagCI+w
+        RMoyVBkDFEecSJ9/YfbIN7ll0HG6hVLN4xNEVZdcInrW3IGtP9RioIQJrbtfuxhlAaJE7rI9p+5g
+        6IGaT/KEXe12btUFIn/45l/kse0rWfqTgXt5HKdT0mi16z137frl/53Z6Z6Kab/TFy9oilNBiqcS
+        4Vg9HsMxLSOkSKxzRpBikXAmsBtkmNCdb9Ho03uQRmLj7gsU4wnsD4F20H4AEET8fl0DAAA=
+    headers:
+      Alt-Svc:
+      - h3=":443"; ma=2592000,h3-29=":443"; ma=2592000
+      Content-Encoding:
+      - gzip
+      Content-Type:
+      - application/json; charset=UTF-8
+      Date:
+      - Wed, 15 Oct 2025 12:11:52 GMT
+      Server:
+      - scaffolding on HTTPServer2
+      Server-Timing:
+      - gfet4t7; dur=12943
+      Transfer-Encoding:
+      - chunked
+      Vary:
+      - Origin
+      - X-Origin
+      - Referer
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - '0'
+    status:
+      code: 200
+      message: OK
+version: 1

@@ -1,0 +1,168 @@
+interactions:
+- request:
+    body: '{"file": {"mimeType": "text/plain", "sizeBytes": 46}}'
+    headers:
+      content-length:
+      - '53'
+      content-type:
+      - application/json
+      x-goog-api-client:
+      - google-genai-sdk/1.38.0 gl-python/3.13.3
+      x-goog-upload-command:
+      - start
+      x-goog-upload-header-content-length:
+      - '46'
+      x-goog-upload-header-content-type:
+      - text/plain
+      x-goog-upload-protocol:
+      - resumable
+    method: POST
+    uri: https://generativelanguage.googleapis.com/upload/v1beta/files
+  response:
+    body:
+      string: ''
+    headers:
+      Alt-Svc:
+      - h3=":443"; ma=2592000,h3-29=":443"; ma=2592000
+      Content-Length:
+      - '0'
+      Content-Type:
+      - text/plain; charset=utf-8
+      Date:
+      - Wed, 15 Oct 2025 11:36:24 GMT
+      Server:
+      - UploadServer
+      X-GUploader-UploadID:
+      - AAwnv3JjOaqsoVJomShlUIIrocB1s2ypooXv5N9fU17_5iERtQd_LG9lJDNO6IEr2gYR6PcvU7DOZplRYNABUJE9EcUWUK0Ygy81VTBxaK9xrQ
+      X-Goog-Upload-Chunk-Granularity:
+      - '8388608'
+      X-Goog-Upload-Control-URL:
+      - https://generativelanguage.googleapis.com/upload/v1beta/files?upload_id=AAwnv3JjOaqsoVJomShlUIIrocB1s2ypooXv5N9fU17_5iERtQd_LG9lJDNO6IEr2gYR6PcvU7DOZplRYNABUJE9EcUWUK0Ygy81VTBxaK9xrQ&upload_protocol=resumable
+      X-Goog-Upload-Header-Content-Type:
+      - application/json; charset=UTF-8
+      X-Goog-Upload-Header-Vary:
+      - Origin
+      - X-Origin
+      - Referer
+      X-Goog-Upload-Header-X-Google-Backends:
+      - unix:/tmp/esfbackend.1760492208.501623.1953660
+      X-Goog-Upload-Header-X-Google-GFE-Backend-Request-Cost:
+      - '27.2150'
+      X-Goog-Upload-Header-X-Google-Security-Signals:
+      - FRAMEWORK=ONE_PLATFORM,ENV=borg,ENV_DEBUG=borg_user:genai-api;borg_job:prod.genai-api
+      X-Goog-Upload-Header-X-Google-Session-Info:
+      - GgQYECgLIAE6IxIhZ2VuZXJhdGl2ZWxhbmd1YWdlLmdvb2dsZWFwaXMuY29t
+      X-Goog-Upload-Header-x-google-esf-cloud-client-params:
+      - 'backend_service_name: "generativelanguage.googleapis.com" backend_fully_qualified_method:
+        "google.ai.generativelanguage.v1beta.FileService.CreateFile"'
+      X-Goog-Upload-Status:
+      - active
+      X-Goog-Upload-URL:
+      - https://generativelanguage.googleapis.com/upload/v1beta/files?upload_id=AAwnv3JjOaqsoVJomShlUIIrocB1s2ypooXv5N9fU17_5iERtQd_LG9lJDNO6IEr2gYR6PcvU7DOZplRYNABUJE9EcUWUK0Ygy81VTBxaK9xrQ&upload_protocol=resumable
+    status:
+      code: 200
+      message: OK
+- request:
+    body: 'temporary file for instrumentation
+
+      second line'
+    headers:
+      content-length:
+      - '46'
+      x-goog-upload-command:
+      - upload, finalize
+      x-goog-upload-offset:
+      - '0'
+    method: POST
+    uri: https://generativelanguage.googleapis.com/upload/v1beta/files?upload_id=AAwnv3JjOaqsoVJomShlUIIrocB1s2ypooXv5N9fU17_5iERtQd_LG9lJDNO6IEr2gYR6PcvU7DOZplRYNABUJE9EcUWUK0Ygy81VTBxaK9xrQ&upload_protocol=resumable
+  response:
+    body:
+      string: "{\n  \"file\": {\n    \"name\": \"files/or57lup63kr3\",\n    \"mimeType\":
+        \"text/plain\",\n    \"sizeBytes\": \"46\",\n    \"createTime\": \"2025-10-15T11:36:25.732843Z\",\n
+        \   \"updateTime\": \"2025-10-15T11:36:25.732843Z\",\n    \"expirationTime\":
+        \"2025-10-17T11:36:25.059858647Z\",\n    \"sha256Hash\": \"N2U3ZjEzMTY5NzBhNTVkM2IxYzgxYjk2YmQ0YzA2NjMwZjllN2Q5N2FkZjZmYWMzYjI1OWQyMDkxODdmYzdlOA==\",\n
+        \   \"uri\": \"https://generativelanguage.googleapis.com/v1beta/files/or57lup63kr3\",\n
+        \   \"state\": \"ACTIVE\",\n    \"source\": \"UPLOADED\"\n  }\n}\n"
+    headers:
+      Alt-Svc:
+      - h3=":443"; ma=2592000,h3-29=":443"; ma=2592000
+      Content-Length:
+      - '501'
+      Content-Type:
+      - application/json; charset=UTF-8
+      Date:
+      - Wed, 15 Oct 2025 11:36:25 GMT
+      Server:
+      - UploadServer
+      Vary:
+      - Origin
+      - X-Origin
+      - Referer
+      X-GUploader-UploadID:
+      - AAwnv3JjOaqsoVJomShlUIIrocB1s2ypooXv5N9fU17_5iERtQd_LG9lJDNO6IEr2gYR6PcvU7DOZplRYNABUJE9EcUWUK0Ygy81VTBxaK9xrQ
+      X-Goog-Upload-Status:
+      - final
+    status:
+      code: 200
+      message: OK
+- request:
+    body: '{"contents": [{"parts": [{"text": "What is 3 times 7?"}], "role": "user"},
+      {"parts": [{"functionCall": {"args": {"a": 3, "b": 7}, "name": "multiply"}}],
+      "role": "model"}, {"parts": [{"functionResponse": {"name": "multiply", "response":
+      {"result": 21}}}], "role": "user"}], "systemInstruction": {"parts": [{"text":
+      "You analyze artifacts."}], "role": "user"}, "tools": [{"functionDeclarations":
+      [{"description": "Summarize CSV rows.", "name": "summarize_csv", "parameters":
+      {"properties": {"rows": {"type": "INTEGER"}}, "required": ["rows"], "type":
+      "OBJECT"}}, {"description": "Multiply ints.", "name": "multiply", "parameters":
+      {"properties": {"a": {"type": "INTEGER"}, "b": {"type": "INTEGER"}}, "required":
+      ["a", "b"], "type": "OBJECT"}}, {"description": "Inspect video clip.", "name":
+      "inspect_video", "parameters": {"type": "OBJECT"}}]}], "generationConfig": {"temperature":
+      0.3, "topP": 0.8, "topK": 16.0, "maxOutputTokens": 200, "thinkingConfig": {"includeThoughts":
+      true}}}'
+    headers:
+      content-length:
+      - '981'
+      content-type:
+      - application/json
+      x-goog-api-client:
+      - google-genai-sdk/1.38.0 gl-python/3.13.3
+    method: POST
+    uri: https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent
+  response:
+    body:
+      string: !!binary |
+        H4sIAAAAAAAC/61RwU6EMBC98xVNz0IKLOzqzagHEw0bJRs3q4cqA9sILdIu0ZD9d1tY2OLZHprJ
+        vDfzZt50DkL4g/KMZVSBxFdopzMIdf1vMMEVcKWBMaWTNW3UmTu8zoo1RcG3KcIhUqwCiZaISRT4
+        3ivHFvE4xW8X5/aNKMHUViKDcqQfRwLOGWdy/wRUCm5oz2myxhNK2+JBFHUj3s2ELvEIifwoChcR
+        iYLFisSXy9AZtXtVfJC0gEdQVHtAp02x7lHVKhWfwG/EofcgCgYdy7IZ7pMTroSi5QyKx1KrrbzV
+        oqy0rbRc1uvTkqkfs2N695JiyyI1n2r0yLGs/DvjP4n5ZC7mnE4zXGsDjWTDWQqo9KHcwCNuXlK5
+        7zviBmQtuIT7zHCSbd7SxK2TNt74sFqH2Ve8vcbO0fkFCNtXWZkCAAA=
+    headers:
+      Alt-Svc:
+      - h3=":443"; ma=2592000,h3-29=":443"; ma=2592000
+      Content-Encoding:
+      - gzip
+      Content-Type:
+      - application/json; charset=UTF-8
+      Date:
+      - Wed, 15 Oct 2025 11:36:26 GMT
+      Server:
+      - scaffolding on HTTPServer2
+      Server-Timing:
+      - gfet4t7; dur=781
+      Transfer-Encoding:
+      - chunked
+      Vary:
+      - Origin
+      - X-Origin
+      - Referer
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - '0'
+    status:
+      code: 200
+      message: OK
+version: 1

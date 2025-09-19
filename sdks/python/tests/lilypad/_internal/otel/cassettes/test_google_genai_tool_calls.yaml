@@ -1,0 +1,44 @@
+interactions:
+- request:
+    body: '{"contents": [{"parts": [{"text": "What''s the weather in Tokyo?"}], "role":
+      "user"}], "tools": [{"functionDeclarations": [{"description": "Get weather for
+      a location.", "name": "get_weather", "parameters": {"properties": {"location":
+      {"description": "City name", "type": "STRING"}}, "required": ["location"], "type":
+      "OBJECT"}}]}], "generationConfig": {"maxOutputTokens": 100}}'
+    headers:
+      content-length:
+      - '377'
+      content-type:
+      - application/json
+      x-goog-api-client:
+      - google-genai-sdk/1.38.0 gl-python/3.13.3
+    method: POST
+    uri: https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent
+  response:
+    body:
+      string: '{"candidates":[{"content":{"parts":[{"functionCall":{"name":"get_weather","args":{"location":"Tokyo"}}}],"role":"model"},"finishReason":"STOP","avgLogprobs":-0.0016939768567681313}],"usageMetadata":{"promptTokenCount":23,"candidatesTokenCount":5,"totalTokenCount":28,"promptTokensDetails":[{"modality":"TEXT","tokenCount":23}],"candidatesTokensDetails":[{"modality":"TEXT","tokenCount":5}]},"modelVersion":"gemini-2.0-flash","responseId":"aEzvaIiDF5y-vr0PmsTX0Ac"}'
+    headers:
+      Alt-Svc:
+      - h3=":443"; ma=2592000,h3-29=":443"; ma=2592000
+      Content-Type:
+      - application/json; charset=UTF-8
+      Date:
+      - Wed, 15 Oct 2025 07:25:29 GMT
+      Server:
+      - scaffolding on HTTPServer2
+      Server-Timing:
+      - gfet4t7; dur=788
+      Vary:
+      - Origin
+      - X-Origin
+      - Referer
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - '0'
+    status:
+      code: 200
+      message: OK
+version: 1

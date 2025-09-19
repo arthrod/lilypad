@@ -1,0 +1,63 @@
+interactions:
+- request:
+    body: '{"contents": [{"parts": [{"text": "List two benefits of observability."}],
+      "role": "user"}], "generationConfig": {"maxOutputTokens": 40}}'
+    headers:
+      content-length:
+      - '137'
+      content-type:
+      - application/json
+      x-goog-api-client:
+      - google-genai-sdk/1.38.0 gl-python/3.13.3
+    method: POST
+    uri: https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse
+  response:
+    body:
+      string: "data: {\"candidates\": [{\"content\": {\"parts\": [{\"text\": \"Here\"}],\"role\":
+        \"model\"}}],\"usageMetadata\": {\"promptTokenCount\": 7,\"totalTokenCount\":
+        7,\"promptTokensDetails\": [{\"modality\": \"TEXT\",\"tokenCount\": 7}]},\"modelVersion\":
+        \"gemini-2.0-flash\",\"responseId\": \"P4fvaPK_D8S2mNAPso6noQQ\"}\r\n\r\ndata:
+        {\"candidates\": [{\"content\": {\"parts\": [{\"text\": \" are two benefits\"}],\"role\":
+        \"model\"}}],\"usageMetadata\": {\"promptTokenCount\": 7,\"totalTokenCount\":
+        7,\"promptTokensDetails\": [{\"modality\": \"TEXT\",\"tokenCount\": 7}]},\"modelVersion\":
+        \"gemini-2.0-flash\",\"responseId\": \"P4fvaPK_D8S2mNAPso6noQQ\"}\r\n\r\ndata:
+        {\"candidates\": [{\"content\": {\"parts\": [{\"text\": \" of observability:\\n\\n1.
+        \ **Faster Root Cause Analysis:** Observability provides a\"}],\"role\": \"model\"}}],\"usageMetadata\":
+        {\"promptTokenCount\": 7,\"totalTokenCount\": 7,\"promptTokensDetails\": [{\"modality\":
+        \"TEXT\",\"tokenCount\": 7}]},\"modelVersion\": \"gemini-2.0-flash\",\"responseId\":
+        \"P4fvaPK_D8S2mNAPso6noQQ\"}\r\n\r\ndata: {\"candidates\": [{\"content\":
+        {\"parts\": [{\"text\": \" deep understanding of a system's internal state,
+        making it easier to pinpoint the root cause of\"}],\"role\": \"model\"},\"finishReason\":
+        \"MAX_TOKENS\"}],\"usageMetadata\": {\"promptTokenCount\": 7,\"candidatesTokenCount\":
+        41,\"totalTokenCount\": 48,\"promptTokensDetails\": [{\"modality\": \"TEXT\",\"tokenCount\":
+        7}],\"candidatesTokensDetails\": [{\"modality\": \"TEXT\",\"tokenCount\":
+        41}]},\"modelVersion\": \"gemini-2.0-flash\",\"responseId\": \"P4fvaPK_D8S2mNAPso6noQQ\"}\r\n\r\n"
+    headers:
+      Alt-Svc:
+      - h3=":443"; ma=2592000,h3-29=":443"; ma=2592000
+      Content-Disposition:
+      - attachment
+      Content-Type:
+      - text/event-stream
+      Date:
+      - Wed, 15 Oct 2025 11:36:31 GMT
+      Server:
+      - scaffolding on HTTPServer2
+      Server-Timing:
+      - gfet4t7; dur=578
+      Transfer-Encoding:
+      - chunked
+      Vary:
+      - Origin
+      - X-Origin
+      - Referer
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - '0'
+    status:
+      code: 200
+      message: OK
+version: 1

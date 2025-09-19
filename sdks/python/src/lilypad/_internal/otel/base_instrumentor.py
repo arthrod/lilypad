@@ -21,6 +21,7 @@ from opentelemetry.trace import Span, SpanKind, Status, StatusCode, Tracer, get_
 from wrapt import FunctionWrapper
 
 from .stream_wrappers import (
+    AsyncIteratorStream,
     AsyncStream,
     AsyncStreamWrapper,
     Stream,
@@ -236,9 +237,14 @@ class BaseInstrumentor(Generic[ClientT, KwargsT, ResponseT, ChunkT], ABC):
             with self._span(request_attributes) as span:
                 try:
                     response = await wrapped(*args, **kwargs)
-                    if isinstance(response, AsyncStream):
+                    if isinstance(response, (AsyncStream, AsyncIterator)):
+                        stream = (
+                            response
+                            if isinstance(response, AsyncStream)
+                            else AsyncIteratorStream[ChunkT](response)
+                        )
                         wrapped_async_stream = AsyncStreamWrapper[ChunkT](
-                            span, response, self._process_chunk
+                            span, stream, self._process_chunk
                         )
                         return cast(ResponseT, wrapped_async_stream)
                     if span.is_recording():

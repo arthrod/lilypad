@@ -221,6 +221,24 @@ class _BaseStreamWrapper(ABC, Generic[ChunkT, StreamT]):
             self._span_started = False
 
 
+class AsyncIteratorStream(Generic[ChunkT], AsyncStream[ChunkT]):
+    """Adapter to treat generic async iterators as `AsyncStream`."""
+
+    def __init__(self, iterator: AsyncIterator[ChunkT]) -> None:
+        self._iterator = iterator
+
+    def __aiter__(self) -> "AsyncIteratorStream[ChunkT]":
+        return self
+
+    async def __anext__(self) -> ChunkT:
+        return await self._iterator.__anext__()
+
+    async def close(self) -> None:
+        aclose_candidate = getattr(self._iterator, "aclose", None)
+        if aclose_candidate is not None:
+            await aclose_candidate()
+
+
 class StreamWrapper(_BaseStreamWrapper[ChunkT, Stream[ChunkT]], Generic[ChunkT]):
     """Synchronous stream wrapper with context manager support."""
 

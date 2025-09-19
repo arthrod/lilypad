@@ -33,6 +33,10 @@ with suppress(ImportError):
     from ._internal.otel import uninstrument_anthropic
 
 with suppress(ImportError):
+    from ._internal.otel import instrument_google
+    from ._internal.otel import uninstrument_google
+
+with suppress(ImportError):
     from ._internal.otel.http import instrument_requests
     from ._internal.otel.http import uninstrument_requests
 
@@ -60,6 +64,7 @@ __all__ = [
     "current_session",
     "instrument_aiohttp",
     "instrument_anthropic",
+    "instrument_google",
     "instrument_httpx",
     "instrument_openai",
     "instrument_requests",
@@ -71,6 +76,7 @@ __all__ = [
     "trace",
     "uninstrument_aiohttp",
     "uninstrument_anthropic",
+    "uninstrument_google",
     "uninstrument_httpx",
     "uninstrument_openai",
     "uninstrument_requests",

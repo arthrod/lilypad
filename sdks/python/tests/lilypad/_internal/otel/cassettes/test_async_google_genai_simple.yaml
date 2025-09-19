@@ -1,0 +1,53 @@
+interactions:
+- request:
+    body: '{"contents": [{"parts": [{"text": "What is observability?"}], "role": "user"}],
+      "generationConfig": {"maxOutputTokens": 50}}'
+    headers:
+      content-length:
+      - '124'
+      content-type:
+      - application/json
+      x-goog-api-client:
+      - google-genai-sdk/1.38.0 gl-python/3.13.3
+    method: POST
+    uri: https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent
+  response:
+    body:
+      string: !!binary |
+        H4sIAAAAAAAC/61SwW7bMAy9+ysIXXZpAjdp0223YsuhWLoWa7Z1GIZCqWhHqCwZIp01CPLvpew6
+        dXaeD4LE98hH83GXAahH7Y01mpHUR/gtEYBdeyYseEbPAvQhCdY68hu3+3aDu1AYn1OSulkRxo1e
+        WWd5C5aA1wj9kwM03mAklg5axIpa9NqBhBghFKCBtsRYwUoTGgjebeUAywQi0ZFDw3XDNIYrD2Sr
+        2mEEgSo6Ed47Ej1hQGHLJlpfJjr8XeuElKENSD1P1khn8BhS/vNBdQsuhKfE0l1WV9L0ialrKZiy
+        1WAE+8P9z8nb4GJwmKZSBYOup+97giqst7T+hpqCT7Try/uH5c2X+dc7deDoTbkIZR3DKjkwysfT
+        yTT/cHExm+az0/PJ9Ows6/VbZdWQLvEaWYvD+uCjkgpVzcvwhP5TaFqHzzuRwT4cw/krzoG1O4b6
+        1EFV+iya1g33ZLBCMgGddiD95nJ+v1SDKfFR6X5K2WCY/7b4v7TyY7Hs1ZzOrx+yqLYzpsRKrBpN
+        xvmocJrWbUUVkergCa9M4tz+KjZ68fNhYUb1Kb6/ndHd99nlXGX77AW4Ie4kdgMAAA==
+    headers:
+      Alt-Svc:
+      - h3=":443"; ma=2592000,h3-29=":443"; ma=2592000
+      Content-Encoding:
+      - gzip
+      Content-Type:
+      - application/json; charset=UTF-8
+      Date:
+      - Wed, 15 Oct 2025 11:36:30 GMT
+      Server:
+      - scaffolding on HTTPServer2
+      Server-Timing:
+      - gfet4t7; dur=1279
+      Transfer-Encoding:
+      - chunked
+      Vary:
+      - Origin
+      - X-Origin
+      - Referer
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - '0'
+    status:
+      code: 200
+      message: OK
+version: 1

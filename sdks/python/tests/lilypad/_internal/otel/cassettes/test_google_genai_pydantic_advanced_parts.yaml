@@ -1,0 +1,58 @@
+interactions:
+- request:
+    body: '{"contents": [{"parts": [{"thought": true}], "role": "user"}, {"parts":
+      [{"thoughtSignature": "bW9kZWxfc2ln", "text": "Processing"}, {"videoMetadata":
+      {"fps": 24.0, "endOffset": "1s", "startOffset": "0s"}, "fileData": {"fileUri":
+      "https://www.youtube.com/watch?v=pqBqdNIPrbo", "mimeType": "video/mp4"}}, {"executableCode":
+      {"code": "print(1)", "language": "PYTHON"}}, {"codeExecutionResult": {"outcome":
+      "OUTCOME_OK"}}], "role": "model"}, {"parts": [{"text": "Multiply"}, {"functionCall":
+      {"args": {"a": 2, "b": 3}, "name": "multiply"}}], "role": "user"}], "generationConfig":
+      {"maxOutputTokens": 50}}'
+    headers:
+      content-length:
+      - '601'
+      content-type:
+      - application/json
+      x-goog-api-client:
+      - google-genai-sdk/1.38.0 gl-python/3.13.3
+    method: POST
+    uri: https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent
+  response:
+    body:
+      string: !!binary |
+        H4sIAAAAAAAC/41S0W6CMBR95ytIn8XQEgjuzUyzkGzRbMxt2ZalyhXJoCW0mm3Gf18LopXFRR6a
+        5t7Tc+453K1l22hBWZIlVIJAV/arqtj2tj51jzMJTKpGW1LFklbyiG2+rXFXEAlf+hEK3hgyOrvD
+        /b135Kt4Dhpc8ATyFr5rAWiZsUys7oEKzjTsIZ5M0aFLN+ktT8uKz/VIjtsPCcGu54UY+8GAYG9g
+        tcq1JloLmsIdSKos04MxpBiKUsb8E9g1X9eWA0LCRsfI6ARB9m3JJc07bz2394dZjJRulpvhGbkq
+        /zTP5Lc2OXwcRRNkhCRPdP1uSmdo4vFzfJYF4wtZZtFofH6YAA9IS2QZ/7Yb2uXm/526o2Xtx2+2
+        ZwaVyJo1SaFQi+OQvusscypWNSGqQJScCYgSjZm/fGxoVMDNMkgxhNPK/3lyhwtk7axfART6RBsD
+        AAA=
+    headers:
+      Alt-Svc:
+      - h3=":443"; ma=2592000,h3-29=":443"; ma=2592000
+      Content-Encoding:
+      - gzip
+      Content-Type:
+      - application/json; charset=UTF-8
+      Date:
+      - Wed, 15 Oct 2025 12:11:39 GMT
+      Server:
+      - scaffolding on HTTPServer2
+      Server-Timing:
+      - gfet4t7; dur=14461
+      Transfer-Encoding:
+      - chunked
+      Vary:
+      - Origin
+      - X-Origin
+      - Referer
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - '0'
+    status:
+      code: 200
+      message: OK
+version: 1
