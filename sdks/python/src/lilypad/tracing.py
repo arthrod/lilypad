@@ -2,32 +2,53 @@
 
 from __future__ import annotations
 
+import inspect
 from abc import ABC, abstractmethod
+from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Generic, Literal, TypeVar, overload
+from typing import (
+    Any,
+    Generator,
+    Generic,
+    Literal,
+    TypeAlias,
+    TypeVar,
+    overload,
+)
 
-from lilypad._internal.utils import get_qualified_name
+from lilypad._internal.utils import get_qualified_name, json_dumps
+from lilypad.spans import Span
 
 from .protocols import AsyncFunction, SyncFunction, fn_is_async
 from .types import Jsonable, P, R
 
 FunctionT = TypeVar("FunctionT", bound="SyncFunction | AsyncFunction", covariant=True)
 
+PrimitiveType: TypeAlias = str | int | float | bool
+
 
 @dataclass(kw_only=True, frozen=True)
-class _BaseTraceResult(Generic[R]):
-    """Base class for trace results with shared functionality."""
+class _BaseTracedResult(Generic[R]):
+    """Base class for traced results with shared functionality."""
 
-    response: R
-    span_id: str | None = None
-    trace_id: str | None = None
-    function_uuid: str | None = None
+    result: R
+    span: Span
+
+    @property
+    def span_id(self) -> str | None:
+        """Returns the ID of the span for the traced result."""
+        return self.span.span_id
+
+    @property
+    def trace_id(self) -> str | None:
+        """Returns the ID of the trace for the traced result."""
+        return self.span.trace_id
 
 
-class TraceResult(_BaseTraceResult[R]):
+class TracedResult(_BaseTracedResult[R]):
     """Per-call handle returned by sync `.wrapped()` methods.
 
-    Provides access to the response and per-call operations for annotation,
+    Provides access to the result and per-call operations for annotation,
     tagging, and assignment within a specific trace span context.
     """
 
@@ -50,10 +71,10 @@ class TraceResult(_BaseTraceResult[R]):
         raise NotImplementedError("TraceResult.assign not yet implemented")
 
 
-class AsyncTraceResult(_BaseTraceResult[R]):
+class AsyncTracedResult(_BaseTracedResult[R]):
     """Per-call handle returned by async `.wrapped()` methods.
 
-    Provides access to the response and per-call operations for annotation,
+    Provides access to the result and per-call operations for annotation,
     tagging, and assignment within a specific trace span context.
     """
 
@@ -92,10 +113,77 @@ class _BaseTracedFunction(Generic[P, R, FunctionT], ABC):
     _module_name: str = field(init=False)
     """Module name of the wrapped function."""
 
+    _is_async: bool = field(init=False)
+    """Whether the wrapped function is asynchronous."""
+
     def __post_init__(self) -> None:
         """Initialize additional attributes after dataclass init."""
         self._qualified_name = get_qualified_name(self.fn)
         self._module_name = getattr(self.fn, "__module__", "")
+
+    def _extract_arguments(
+        self, *args: Any, **kwargs: Any
+    ) -> tuple[dict[str, str], dict[str, Any]]:
+        """Returns a tuple of (arg_types, arg_values) dictionaries from function call."""
+        signature = inspect.signature(self.fn)
+        bound_arguments = signature.bind(*args, **kwargs)
+        bound_arguments.apply_defaults()
+
+        arg_types = {}
+        arg_values = {}
+
+        for param_name, param_value in bound_arguments.arguments.items():
+            parameter = signature.parameters[param_name]
+            if parameter.annotation != inspect.Parameter.empty:
+                if hasattr(parameter.annotation, "__name__"):
+                    type_str = parameter.annotation.__name__
+                else:
+                    type_str = str(parameter.annotation)
+                arg_types[param_name] = type_str
+            else:
+                arg_types[param_name] = type(param_value).__name__
+
+            if isinstance(param_value, PrimitiveType) or param_value is None:
+                arg_values[param_name] = param_value
+            else:
+                try:
+                    json_dumps(param_value)
+                    arg_values[param_name] = param_value
+                except (TypeError, ValueError):
+                    arg_values[param_name] = str(param_value)
+
+        return arg_types, arg_values
+
+    @contextmanager
+    def _span(self, *args: P.args, **kwargs: P.kwargs) -> Generator[Span, None, None]:
+        arg_types, arg_values = self._extract_arguments(*args, **kwargs)
+        with Span(self._qualified_name) as span:
+            attributes = {
+                "lilypad.type": "trace",
+                "lilypad.fn.qualname": self._qualified_name,
+                "lilypad.fn.module": self._module_name,
+                "lilypad.fn.is_async": self._is_async,
+                "lilypad.trace.arg_types": json_dumps(arg_types),
+                "lilypad.trace.arg_values": json_dumps(arg_values),
+            }
+            if self.tags:
+                attributes["lilypad.trace.tags"] = self.tags
+            span.set(**attributes)
+            yield span
+
+    def _record_result(self, span: Span, result: R) -> None:
+        """Records the function result in the given span."""
+        if result is None:
+            return  # NOTE: we treat `None` valued results as such through omission.
+        elif isinstance(result, PrimitiveType):
+            output = result
+        else:
+            try:
+                output = json_dumps(result)
+            except (TypeError, ValueError):
+                output = str(result)
+
+        span.set(**{"lilypad.trace.output": output})
 
 
 @dataclass(kw_only=True)
@@ -107,11 +195,11 @@ class BaseSyncTracedFunction(_BaseTracedFunction[P, R, SyncFunction[P, R]]):
 
     @abstractmethod
     def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
-        """Returns the response of the traced function."""
+        """Returns the result of the traced function."""
         ...
 
     @abstractmethod
-    def wrapped(self, *args: P.args, **kwargs: P.kwargs) -> TraceResult[R]:
+    def wrapped(self, *args: P.args, **kwargs: P.kwargs) -> TracedResult[R]:
         """Returns a wrapper around the traced function's result for trace utilities."""
         ...
 
@@ -125,12 +213,18 @@ class TracedFunction(BaseSyncTracedFunction[P, R]):
     """
 
     def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
-        """Returns the response of the traced function."""
-        raise NotImplementedError("TracedFunction.__call__ not yet implemented")
+        """Returns the result of the traced function."""
+        with self._span(*args, **kwargs) as span:
+            result = self.fn(*args, **kwargs)
+            self._record_result(span, result)
+            return result
 
-    def wrapped(self, *args: P.args, **kwargs: P.kwargs) -> TraceResult[R]:
+    def wrapped(self, *args: P.args, **kwargs: P.kwargs) -> TracedResult[R]:
         """Returns a wrapper around the traced function's result for trace utilities."""
-        raise NotImplementedError("TracedFunction.wrapped not yet implemented")
+        with self._span(*args, **kwargs) as span:
+            result = self.fn(*args, **kwargs)
+            self._record_result(span, result)
+            return TracedResult(result=result, span=span)
 
 
 @dataclass(kw_only=True)
@@ -142,11 +236,11 @@ class BaseAsyncTracedFunction(_BaseTracedFunction[P, R, AsyncFunction[P, R]]):
 
     @abstractmethod
     async def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
-        """Returns the response of the traced function."""
+        """Returns the result of the traced function."""
         ...
 
     @abstractmethod
-    async def wrapped(self, *args: P.args, **kwargs: P.kwargs) -> AsyncTraceResult[R]:
+    async def wrapped(self, *args: P.args, **kwargs: P.kwargs) -> AsyncTracedResult[R]:
         """Returns a wrapper around the traced function's result for trace utilities."""
         ...
 
@@ -160,12 +254,18 @@ class AsyncTracedFunction(BaseAsyncTracedFunction[P, R]):
     """
 
     async def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
-        """Returns the response of the traced function."""
-        raise NotImplementedError("AsyncTracedFunction.__call__ not yet implemented")
+        """Returns the result of the traced function."""
+        with self._span(*args, **kwargs) as span:
+            result = await self.fn(*args, **kwargs)
+            self._record_result(span, result)
+            return result
 
-    async def wrapped(self, *args: P.args, **kwargs: P.kwargs) -> AsyncTraceResult[R]:
+    async def wrapped(self, *args: P.args, **kwargs: P.kwargs) -> AsyncTracedResult[R]:
         """Returns a wrapper around the traced function's result for trace utilities."""
-        raise NotImplementedError("AsyncTracedFunction.wrapped not yet implemented")
+        with self._span(*args, **kwargs) as span:
+            result = await self.fn(*args, **kwargs)
+            self._record_result(span, result)
+            return AsyncTracedResult(result=result, span=span)
 
 
 @dataclass(kw_only=True)
@@ -175,20 +275,24 @@ class TraceDecorator:
     tags: tuple[str, ...] = ()
     """Tags to be associated with traced function calls."""
 
-    @overload
-    def __call__(
-        self,
-        fn: SyncFunction[P, R],
-    ) -> TracedFunction[P, R]:
-        """Overload for applying decorator to an async function."""
-        ...
-
+    # IMPORTANT: The order of these overloads must be preserved.
+    # Pyright requires the async overload to be declared first for proper type inference.
+    # If the sync overload is placed before the async overload, pyright will fail to
+    # correctly recognize async functions when using the @overload decorator.
     @overload
     def __call__(  # pyright: ignore[reportOverlappingOverload]
         self,
         fn: AsyncFunction[P, R],
     ) -> AsyncTracedFunction[P, R]:
         """Overload for applying decorator to an async function."""
+        ...
+
+    @overload
+    def __call__(
+        self,
+        fn: SyncFunction[P, R],
+    ) -> TracedFunction[P, R]:
+        """Overload for applying decorator to a sync function."""
         ...
 
     def __call__(
