@@ -16,11 +16,10 @@ from typing import (
     overload,
 )
 
-from .utils import get_qualified_name, json_dumps
-from .spans import Span
-
 from .protocols import AsyncFunction, SyncFunction, fn_is_async
+from .spans import Span
 from .types import Jsonable, P, R
+from .utils import get_qualified_name, json_dumps
 
 FunctionT = TypeVar("FunctionT", bound="SyncFunction | AsyncFunction", covariant=True)
 
@@ -45,6 +44,7 @@ class _BaseTracedResult(Generic[R]):
         return self.span.trace_id
 
 
+@dataclass(kw_only=True, frozen=True)
 class TracedResult(_BaseTracedResult[R]):
     """Per-call handle returned by sync `.wrapped()` methods.
 
@@ -71,6 +71,7 @@ class TracedResult(_BaseTracedResult[R]):
         raise NotImplementedError("TraceResult.assign not yet implemented")
 
 
+@dataclass(kw_only=True, frozen=True)
 class AsyncTracedResult(_BaseTracedResult[R]):
     """Per-call handle returned by async `.wrapped()` methods.
 
