@@ -747,7 +747,7 @@ def closure_inside_decorator_fn() -> str:
         {
             "lilypad-sdk": {
                 "version": "1.0.0a0",
-                "extras": ["anthropic", "google", "openai"],
+                "extras": ["anthropic", "google", "mistral", "openai"],
             }
         }
     )
@@ -781,7 +781,7 @@ def closure_inside_imported_decorator_fn() -> str:
         {
             "lilypad-sdk": {
                 "version": "1.0.0a0",
-                "extras": ["anthropic", "google", "openai"],
+                "extras": ["anthropic", "google", "mistral", "openai"],
             }
         }
     )

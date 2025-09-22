@@ -14,9 +14,13 @@ with suppress(ImportError):
     from .google import instrument_google as instrument_google
     from .google import uninstrument_google as uninstrument_google
 
+with suppress(ImportError):
+    from .mistral import instrument_mistral as instrument_mistral
+
 __all__ = [
     "instrument_anthropic",
     "instrument_google",
+    "instrument_mistral",
     "instrument_openai",
     "uninstrument_anthropic",
     "uninstrument_google",

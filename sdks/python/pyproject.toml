@@ -40,6 +40,7 @@ dependencies = [
 openai = ["openai>=1.98.0"]
 anthropic = ["anthropic>=0.63.0"]
 google = ["google-genai>=1.7.0,<2", "pillow>=10.4.0,<11", "proto-plus>=1.24.0"]
+mistral = ["mistralai>=1.9.0"]
 
 [dependency-groups]
 dev = ["pyright>=1.1.403", "pre-commit>=3.5.0"]
@@ -59,6 +60,7 @@ test = [
     "google-genai>=1.7.0,<2",
     "pillow>=10.4.0,<11",
     "proto-plus>=1.24.0",
+    "mistralai>=1.9.0",
 ]
 examples = [
     "openai>=1.98.0",
@@ -66,6 +68,7 @@ examples = [
     "google-genai>=1.7.0,<2",
     "pillow>=10.4.0,<11",
     "proto-plus>=1.24.0",
+    "mistralai>=1.9.0",
 ]
 
 [build-system]

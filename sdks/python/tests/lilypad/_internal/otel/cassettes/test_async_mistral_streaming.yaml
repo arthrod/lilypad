@@ -1,0 +1,49 @@
+interactions:
+- request:
+    body: '{"model":"mistral-small-latest","messages":[{"content":"Count to two","role":"user"}],"stream":true}'
+    headers:
+      accept:
+      - text/event-stream
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      content-length:
+      - '109'
+      content-type:
+      - application/json
+      host:
+      - api.mistral.ai
+      user-agent:
+      - mistral-client-python/1.9.10
+    method: POST
+    uri: https://api.mistral.ai/v1/chat/completions#stream
+  response:
+    body:
+      string: 'data: {"id":"chatcmpl-stream-async","object":"chat.completion.chunk","created":1712573246,"model":"mistral-small-latest","choices":[{"index":0,"delta":{"content":"1"},"finish_reason":null}]}
+
+
+        data: {"id":"chatcmpl-stream-async","object":"chat.completion.chunk","created":1712573246,"model":"mistral-small-latest","choices":[{"index":0,"delta":{"content":" "},"finish_reason":null}]}
+
+
+        data: {"id":"chatcmpl-stream-async","object":"chat.completion.chunk","created":1712573246,"model":"mistral-small-latest","choices":[{"index":0,"delta":{"content":"2"},"finish_reason":null}]}
+
+
+        data: {"id":"chatcmpl-stream-async","object":"chat.completion.chunk","created":1712573246,"model":"mistral-small-latest","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":14,"completion_tokens":3,"total_tokens":17}}
+
+
+        data: [DONE]
+
+
+        '
+    headers:
+      content-type:
+      - text/event-stream
+      date:
+      - Thu, 01 Jan 1970 00:00:01 GMT
+      server:
+      - mock
+    status:
+      code: 200
+      message: OK
+version: 1

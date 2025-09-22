@@ -103,6 +103,7 @@ def vcr_config() -> VCRConfig:
     - OpenAI (authorization header)
     - Google/Gemini (x-goog-api-key header)
     - Anthropic (x-api-key, anthropic-organization-id headers)
+    - Mistral (authorization header)
 
     Returns:
         VCRConfig: Dictionary with VCR.py configuration settings
@@ -115,6 +116,7 @@ def vcr_config() -> VCRConfig:
             "x-api-key",
             "x-goog-api-key",
             "anthropic-organization-id",
+            "mistral-api-key",
             "openai-organization",
             "openai-project",
             "cf-ray",
