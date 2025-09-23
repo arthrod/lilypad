@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import ast
+import gc
 import hashlib
 import importlib.metadata
 import importlib.util
 import inspect
+import logging
 import os
 import site
 import subprocess
@@ -23,95 +25,11 @@ import libcst.matchers as m
 from libcst import MaybeSentinel
 from packaging.requirements import Requirement
 
+logger = logging.getLogger(__name__)
+
 _BaseCompoundStatementT = TypeVar(
     "_BaseCompoundStatementT", bound=cst.BaseCompoundStatement
 )
-
-
-@dataclass(frozen=True, kw_only=True)
-class DependencyInfo:
-    """Represents the dependency information for a closure."""
-
-    version: str
-    """The version of the dependency."""
-
-    extras: list[str] | None
-    """The extras required for the dependency."""
-
-
-@dataclass(frozen=True, kw_only=True)
-class Closure:
-    """Represents the closure of a function."""
-
-    name: str
-    """The name of the function."""
-
-    signature: str
-    """The signature of the function."""
-
-    code: str
-    """The code of the function."""
-
-    hash: str
-    """The hash of the closure."""
-
-    dependencies: dict[str, DependencyInfo]
-    """The dependencies of the closure."""
-
-    @classmethod
-    @lru_cache(maxsize=128)
-    def from_fn(cls, fn: Callable[..., Any]) -> Closure:
-        """Create a closure from a function.
-
-        Args:
-            fn: The function to analyze
-
-        Returns:
-            Closure: The closure of the function.
-        """
-        collector = _DependencyCollector()
-        imports, assignments, source_code, dependencies = collector.collect(fn)
-        code = "{imports}\n\n{assignments}\n\n{source_code}".format(
-            imports="\n".join(imports),
-            assignments="\n".join(assignments),
-            source_code="\n\n".join(source_code),
-        )
-        formatted_code = _run_ruff(code)
-        hash_value = hashlib.sha256(formatted_code.encode("utf-8")).hexdigest()
-
-        return cls(
-            name=get_qualified_name(fn),
-            signature=_run_ruff(_clean_source_code(fn, exclude_fn_body=True)).strip(),
-            code=formatted_code,
-            hash=hash_value,
-            dependencies={
-                name: DependencyInfo(
-                    version=dep_info["version"],
-                    extras=dep_info.get("extras"),
-                )
-                for name, dep_info in dependencies.items()
-            },
-        )
-
-
-def get_qualified_name(fn: Callable) -> str:
-    """Return the simplified qualified name of a function.
-
-    If the function is defined locally, return the name after '<locals>.';
-    otherwise, return the last non-empty part after splitting by '.'.
-
-    Args:
-        fn: The function to get the qualified name from.
-
-    Returns:
-        The simplified qualified name of the function.
-    """
-    qualified_name = fn.__qualname__
-    if "<locals>." in qualified_name:
-        return qualified_name.split("<locals>.")[-1]
-    else:
-        parts = [part for part in qualified_name.split(".") if part]
-        return parts[-1] if parts else qualified_name
 
 
 def _is_third_party(module: ModuleType, site_packages: set[str]) -> bool:
@@ -214,6 +132,68 @@ def _clean_source_code(
     return code
 
 
+@dataclass(frozen=True)
+class _AttributePath:
+    """Represents a parsed attribute access path like 'module.class.method'."""
+
+    components: list[str]
+    """Ordered list from base to final attribute (e.g., ['module', 'class', 'method'])."""
+
+    @property
+    def base_name(self) -> str:
+        """Returns the base module or object name."""
+        return self.components[0] if self.components else ""
+
+    @property
+    def last_attribute(self) -> str:
+        """Returns the last attribute in the chain."""
+        return self.components[-1] if self.components else ""
+
+    @property
+    def full_path(self) -> str:
+        """Returns the complete dotted path."""
+        return ".".join(self.components)
+
+    @classmethod
+    def from_ast_node(cls, node: ast.AST) -> _AttributePath | None:
+        """Creates an `_AttributePath` from an AST node.
+
+        Args:
+            node: An AST node (typically ast.Name, ast.Attribute, or ast.Call).
+
+        Returns:
+            `_AttributePath` with parsed components, or None if parsing fails.
+        """
+        components = []
+        current = node
+
+        while True:
+            if isinstance(current, ast.Attribute):
+                components.append(current.attr)
+                current = current.value
+            elif isinstance(current, ast.Call):
+                current = current.func
+            elif isinstance(current, ast.Name):
+                components.append(current.id)
+                break
+            else:
+                break
+
+        if not components:
+            return None
+
+        components.reverse()
+        return cls(components=components)
+
+    def __str__(self) -> str:
+        """Returns the full dotted path as strings."""
+        return self.full_path
+
+    def __bool__(self) -> bool:
+        """Returns True if components exist."""
+        return bool(self.components)
+
+
 class _NameCollector(ast.NodeVisitor):
     """AST visitor that collects all names used in a piece of code."""
 
@@ -232,21 +212,10 @@ class _NameCollector(ast.NodeVisitor):
 
     def visit_Attribute(self, node: ast.Attribute) -> None:
         """Collects attribute access chains."""
-        names = []
-        current = node
-        while True:
-            if isinstance(current, ast.Attribute):
-                names.append(current.attr)
-                current = current.value
-            elif isinstance(current, ast.Call):
-                current = current.func
-            else:
-                break
-        if isinstance(current, ast.Name):
-            names.append(current.id)
-            full_path = ".".join(reversed(names))
-            self.used_names.append(full_path)
-            self.used_names.append(names[-1])
+        attr_path = _AttributePath.from_ast_node(node)
+        if attr_path:
+            self.used_names.append(attr_path.full_path)
+            self.used_names.append(attr_path.base_name)
 
 
 class _ImportCollector(ast.NodeVisitor):
@@ -259,33 +228,49 @@ class _ImportCollector(ast.NodeVisitor):
         self.site_packages = site_packages
         self.alias_map: dict[str, str] = {}
 
+    def _is_used_import(self, import_name: str) -> bool:
+        """Returns whether an import with the given name is used in the code."""
+        return import_name in self.used_names or any(
+            u.startswith(f"{import_name}.") for u in self.used_names
+        )
+
+    def _add_import(
+        self, import_statement: str, is_third_party: bool, alias: str | None = None
+    ) -> None:
+        """Adds import statement to appropriate collection."""
+        if alias:
+            self.alias_map[alias] = import_statement
+
+        if is_third_party:
+            self.imports.add(import_statement)
+        else:
+            self.user_defined_imports.add(import_statement)
+
     def visit_Import(self, node: ast.Import) -> None:
         """Collects import statements."""
         for name in node.names:
-            module_name = name.name.split(".")[0]
-            module = __import__(module_name)
-            import_name = name.asname or module_name
-            is_used = import_name in self.used_names or any(
-                u.startswith(f"{import_name}.") for u in self.used_names
-            )
-            if is_used:
-                import_stmt = (
-                    f"import {name.name} as {name.asname}"
-                    if name.asname
-                    else f"import {name.name}"
-                )
-                if name.asname:
-                    self.alias_map[name.asname] = import_stmt
+            full_module_name = name.name
+            base_module_name = name.name.split(".")[0]
+            module = __import__(base_module_name)
+            import_name = name.asname or base_module_name
 
-                if _is_third_party(module, self.site_packages):
-                    self.imports.add(import_stmt)
-                else:
-                    self.user_defined_imports.add(import_stmt)
+            if not self._is_used_import(import_name):
+                continue
+
+            is_third_party = _is_third_party(module, self.site_packages)
+
+            if alias := name.asname:
+                import_statement = f"import {full_module_name} as {alias}"
+            else:
+                import_statement = f"import {full_module_name}"
+
+            self._add_import(import_statement, is_third_party, name.asname)
 
     def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
         """Collects from-import statements."""
         if not (module := node.module):
             return
+
         try:
             is_third_party = _is_third_party(
                 __import__(module.split(".")[0]), self.site_packages
@@ -293,22 +278,19 @@ class _ImportCollector(ast.NodeVisitor):
         except ImportError:
             module = "." * node.level + module
             is_third_party = False
+
         for name in node.names:
             import_name = name.asname or name.name
-            is_used = import_name in self.used_names or any(
-                u.startswith(f"{import_name}.") for u in self.used_names
-            )
-            if is_used:
-                if name.asname:
-                    import_stmt = f"from {module} import {name.name} as {name.asname}"
-                    self.alias_map[name.asname] = import_stmt
-                else:
-                    import_stmt = f"from {module} import {name.name}"
 
-                if is_third_party:
-                    self.imports.add(import_stmt)
-                else:
-                    self.user_defined_imports.add(import_stmt)
+            if not self._is_used_import(import_name):
+                continue
+
+            if alias := name.asname:
+                import_statement = f"from {module} import {name.name} as {alias}"
+            else:
+                import_statement = f"from {module} import {name.name}"
+
+            self._add_import(import_statement, is_third_party, name.asname)
 
 
 class _LocalAssignmentCollector(ast.NodeVisitor):
@@ -443,29 +425,31 @@ class _DefinitionCollector(ast.NodeVisitor):
                 self.definitions_to_include.append(candidate)
         self.generic_visit(node)
 
+    def _process_decorator(self, decorator_node: ast.AST) -> None:
+        """Processes a decorator node to extract its definition."""
+        if isinstance(decorator_node, ast.Name):
+            if decorator_func := getattr(self.module, decorator_node.id, None):
+                self.definitions_to_include.append(decorator_func)
+        elif isinstance(decorator_node, ast.Attribute):
+            if not (attr_path := _AttributePath.from_ast_node(decorator_node)):
+                return
+            if attr_path.full_path not in self.used_names:
+                return
+            if not (base_module := getattr(self.module, attr_path.base_name, None)):
+                return
+            if not (definition := getattr(base_module, attr_path.last_attribute, None)):
+                return
+            self.definitions_to_include.append(definition)
+
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
         """Collects function definitions and their decorators."""
         for decorator_node in node.decorator_list:
-            if isinstance(decorator_node, ast.Name):
-                if decorator_func := getattr(self.module, decorator_node.id, None):
-                    self.definitions_to_include.append(decorator_func)
-            elif isinstance(decorator_node, ast.Attribute):
-                names = []
-                current = decorator_node
-                while isinstance(current, ast.Attribute):
-                    names.append(current.attr)
-                    current = current.value
-                if isinstance(current, ast.Name):
-                    names.append(current.id)
-                    full_path = ".".join(reversed(names))
-                    if (
-                        full_path in self.used_names
-                        and (decorator_module := getattr(self.module, names[-1], None))
-                        and (definition := getattr(decorator_module, names[0], None))
-                    ):
-                        self.definitions_to_include.append(definition)
-        if nested_func := getattr(self.module, node.name, None):
+            self._process_decorator(decorator_node)
+
+        nested_func = getattr(self.module, node.name, None)
+        if nested_func:
             self.definitions_to_analyze.append(nested_func)
+
         self.generic_visit(node)
 
     def visit_ClassDef(self, node: ast.ClassDef) -> None:
@@ -491,25 +475,37 @@ class _DefinitionCollector(ast.NodeVisitor):
     def _process_name_or_attribute(self, node: ast.AST) -> None:
         """Processes name or attribute nodes to find definitions."""
         if isinstance(node, ast.Name):
-            if (obj := getattr(self.module, node.id, None)) and hasattr(
-                obj, "__name__"
+            if (
+                (obj := getattr(self.module, node.id, None))
+                and hasattr(obj, "__name__")
+                and not _is_stdlib_or_builtin(obj)
             ):
                 self.definitions_to_include.append(obj)
         elif isinstance(node, ast.Attribute):
-            names = []
-            current = node
-            while isinstance(current, ast.Attribute):
-                names.append(current.attr)
-                current = current.value
-            if isinstance(current, ast.Name):
-                names.append(current.id)
-                full_path = ".".join(reversed(names))
-                if (
-                    full_path in self.used_names
-                    and (definition := getattr(self.module, names[0], None))
-                    and hasattr(definition, "__name__")
+            attr_path = _AttributePath.from_ast_node(node)
+            if not attr_path or attr_path.full_path not in self.used_names:
+                return
+
+            base_module = getattr(self.module, attr_path.base_name, None)
+            if base_module:
+                if isinstance(base_module, ModuleType) and _is_third_party(
+                    base_module, self.site_packages
                 ):
-                    self.definitions_to_include.append(definition)
+                    return
+
+            obj = self.module
+            for component in attr_path.components:
+                obj = getattr(obj, component, None)
+                if obj is None:
+                    break
+
+            if (
+                obj
+                and hasattr(obj, "__name__")
+                and not _is_stdlib_or_builtin(obj)
+                and not isinstance(obj, ModuleType)
+            ):
+                self.definitions_to_include.append(obj)
 
     def visit_Call(self, node: ast.Call) -> None:
         """Collects definitions referenced in function calls."""
@@ -529,12 +525,13 @@ class _QualifiedNameRewriter(cst.CSTTransformer):
         self.local_names: set[str] = local_names
         self.alias_mapping = {}
         for import_stmt in user_defined_imports:
-            if import_stmt.startswith("from "):
-                parts = import_stmt.split(" ")
-                if len(parts) >= 4 and "as" in parts:
-                    original_name = parts[parts.index("import") + 1]
-                    alias = parts[parts.index("as") + 1]
-                    self.alias_mapping[alias] = original_name
+            if not import_stmt.startswith("from "):
+                continue
+            parts = import_stmt.split(" ")
+            if len(parts) >= 4 and "as" in parts:
+                original_name = parts[parts.index("import") + 1]
+                alias = parts[parts.index("as") + 1]
+                self.alias_mapping[alias] = original_name
 
     def _gather_attribute_chain(self, node: cst.Attribute | cst.Name) -> list[str]:
         """Returns the chain of attribute names from an attribute node."""
@@ -556,10 +553,12 @@ class _QualifiedNameRewriter(cst.CSTTransformer):
         """Returns simplified name if attribute refers to local definition."""
         names = self._gather_attribute_chain(updated_node)
 
-        node_name = names[-1]
+        if not names:
+            return updated_node
 
-        if node_name in self.local_names:
-            return cst.Name(value=node_name)
+        final_name = names[-1]
+        if final_name in self.local_names:
+            return cst.Name(value=final_name)
 
         return updated_node
 
@@ -581,7 +580,6 @@ def _get_class_from_unbound_method(method: Callable[..., Any]) -> type | None:
     if len(parts) < 2:
         return None
     class_qualname = ".".join(parts[:-1])
-    import gc
 
     for obj in gc.get_objects():
         try:
@@ -680,44 +678,86 @@ class _DependencyCollector:
             self.imports.update(import_collector.imports)
             self.user_defined_imports.update(import_collector.user_defined_imports)
 
+    @staticmethod
+    def _extract_definition(definition: Callable[..., Any] | type) -> Any:
+        """Returns the actual definition from decorators and properties."""
+        if isinstance(definition, property):
+            if definition.fget is None:
+                return None
+            return definition.fget
+
+        if isinstance(definition, cached_property) or (
+            hasattr(definition, "func")
+            and getattr(definition, "__name__", None) is None
+        ):
+            return definition.func  # pyright: ignore[reportFunctionMemberAccess]
+
+        return definition
+
+    def _get_source_code(self, definition: Callable[..., Any] | type) -> str | None:
+        """Returns the source code for a definition."""
+        if definition.__qualname__ in self.visited_functions:
+            return None
+        self.visited_functions.add(definition.__qualname__)
+
+        if "." in definition.__qualname__ and inspect.getmodule(definition) is not None:
+            try:
+                return _get_class_source_from_method(definition)
+            except ValueError:
+                return _clean_source_code(definition)
+
+        return _clean_source_code(definition)
+
+    def _process_imports(
+        self,
+        module_tree: ast.Module,
+        used_names: list[str],
+        source: str,
+    ) -> None:
+        """Process and categorize imports."""
+        import_collector = _ImportCollector(used_names, self.site_packages)
+        import_collector.visit(module_tree)
+
+        new_imports = {
+            import_stmt
+            for import_stmt in import_collector.imports
+            if import_stmt not in source
+        }
+
+        self.imports.update(new_imports)
+        self.fn_internal_imports.update(import_collector.imports - new_imports)
+        self.user_defined_imports.update(import_collector.user_defined_imports)
+
+    def _process_definitions(
+        self, fn_tree: ast.Module, module: ModuleType, used_names: list[str]
+    ) -> None:
+        """Process nested definitions and dependencies."""
+        definition_collector = _DefinitionCollector(
+            module, used_names, self.site_packages
+        )
+        definition_collector.visit(fn_tree)
+
+        for definition in definition_collector.definitions_to_include:
+            self._collect_imports_and_source_code(definition, True)
+
+        for definition in definition_collector.definitions_to_analyze:
+            self._collect_imports_and_source_code(definition, False)
+
     def _collect_imports_and_source_code(
         self, definition: Callable[..., Any] | type, include_source: bool
     ) -> None:
         """Collects imports and optionally source code for a definition."""
         try:
-            if _is_stdlib_or_builtin(definition):
-                return
-            if isinstance(definition, property):
-                if definition.fget is None:
-                    return
-                definition = definition.fget
-
-            elif (
-                isinstance(definition, cached_property)
-                or hasattr(definition, "func")
-                and getattr(definition, "__name__", None) is None
-            ):
-                definition = definition.func  # pyright: ignore[reportFunctionMemberAccess]
-
-            if isinstance(definition, ModuleType):
+            if _is_stdlib_or_builtin(definition) or isinstance(definition, ModuleType):
                 return
 
-            if (
-                "." in definition.__qualname__
-                and inspect.getmodule(definition) is not None
-            ):
-                try:
-                    source = _get_class_source_from_method(definition)
-                except ValueError:
-                    source = _clean_source_code(definition)
-                if definition.__qualname__ in self.visited_functions:
-                    return
-                self.visited_functions.add(definition.__qualname__)
-            else:
-                if definition.__qualname__ in self.visited_functions:
-                    return
-                self.visited_functions.add(definition.__qualname__)
-                source = _clean_source_code(definition)
+            definition = _DependencyCollector._extract_definition(definition)
+            if definition is None:
+                return
+
+            source = self._get_source_code(definition)
+            if source is None:
+                return
 
             module = inspect.getmodule(definition)
             if not module or _is_third_party(module, self.site_packages):
@@ -731,40 +771,24 @@ class _DependencyCollector:
             name_collector.visit(fn_tree)
             used_names = list(dict.fromkeys(name_collector.used_names))
 
-            import_collector = _ImportCollector(used_names, self.site_packages)
-            import_collector.visit(module_tree)
-            new_imports: set[str] = {
-                import_stmt
-                for import_stmt in import_collector.imports
-                if import_stmt not in source
-            }
-            self.imports.update(new_imports)
-            self.fn_internal_imports.update(import_collector.imports - new_imports)
-            self.user_defined_imports.update(import_collector.user_defined_imports)
+            self._process_imports(module_tree, used_names, source)
 
             if include_source:
-                for user_defined_import in self.user_defined_imports:
-                    source = source.replace(user_defined_import, "")
+                for import_stmt in self.user_defined_imports:
+                    source = source.replace(import_stmt, "")
                 self.source_code.insert(0, source)
 
             self._collect_assignments_and_imports(
                 fn_tree, module_tree, used_names, module_source
             )
-            definition_collector = _DefinitionCollector(
-                module, used_names, self.site_packages
-            )
-            definition_collector.visit(fn_tree)
-            for collected_definition in definition_collector.definitions_to_include:
-                self._collect_imports_and_source_code(collected_definition, True)
-            for collected_definition in definition_collector.definitions_to_analyze:
-                self._collect_imports_and_source_code(collected_definition, False)
 
-        except (OSError, TypeError):
-            pass
+            self._process_definitions(fn_tree, module, used_names)
 
-    def _collect_required_dependencies(
-        self, imports: set[str]
-    ) -> dict[str, dict[str, Any]]:
+        except (OSError, TypeError) as e:
+            logger.debug(f"Failed to collect imports for {definition}: {e}")
+
+    @staticmethod
+    def _collect_required_dependencies(imports: set[str]) -> dict[str, dict[str, Any]]:
         """Returns package dependencies required by the import statements."""
         stdlib_modules = set(sys.stdlib_module_names)
         installed_packages = {
@@ -815,13 +839,42 @@ class _DependencyCollector:
     ) -> None:
         """Maps each AST node to its parent node."""
         child_to_parent[node] = parent
-        for _field, value in ast.iter_fields(node):
+        for _, value in ast.iter_fields(node):
             if isinstance(value, list):
                 for child in value:
                     if isinstance(child, ast.AST):
                         cls._map_child_to_parent(child_to_parent, child, node)
             elif isinstance(value, ast.AST):
                 cls._map_child_to_parent(child_to_parent, value, node)
+
+    def _extract_local_names(self, code_blocks: list[str]) -> set[str]:
+        """Extracts names of locally defined functions and classes."""
+        local_names = set()
+
+        for code in code_blocks:
+            tree = ast.parse(code)
+            child_to_parent = {}
+            self._map_child_to_parent(child_to_parent, tree)
+
+            for node in ast.walk(tree):
+                if isinstance(node, ast.FunctionDef | ast.ClassDef):
+                    parent = child_to_parent.get(node)
+                    if isinstance(parent, ast.Module):
+                        local_names.add(node.name)
+
+        return local_names
+
+    @staticmethod
+    def _rewrite_code_blocks(
+        code_blocks: list[str], rewriter: _QualifiedNameRewriter
+    ) -> list[str]:
+        """Rewrites code blocks with simplified names."""
+        rewritten = []
+        for code in code_blocks:
+            tree = cst.parse_module(code)
+            new_tree = tree.visit(rewriter)
+            rewritten.append(new_tree.code)
+        return rewritten
 
     def collect(
         self, fn: Callable[..., Any]
@@ -840,35 +893,13 @@ class _DependencyCollector:
         """
         self._collect_imports_and_source_code(fn, True)
 
-        local_names = set()
-        for code in self.source_code + self.assignments:
-            tree = ast.parse(code)
-
-            child_to_parent = {}
-
-            self._map_child_to_parent(child_to_parent, tree)
-
-            for node in ast.walk(tree):
-                if isinstance(node, ast.FunctionDef | ast.ClassDef):
-                    parent = child_to_parent.get(node)
-                    if isinstance(parent, ast.Module):
-                        local_names.add(node.name)
-
+        local_names = self._extract_local_names(self.source_code + self.assignments)
         rewriter = _QualifiedNameRewriter(local_names, self.user_defined_imports)
 
-        assignments = []
-        for code in self.assignments:
-            tree = cst.parse_module(code)
-            new_tree = tree.visit(rewriter)
-            assignments.append(new_tree.code)
+        assignments = self._rewrite_code_blocks(self.assignments, rewriter)
+        source_code = self._rewrite_code_blocks(self.source_code, rewriter)
 
-        source_code = []
-        for code in self.source_code:
-            tree = cst.parse_module(code)
-            new_tree = tree.visit(rewriter)
-            source_code.append(new_tree.code)
-
-        required_dependencies = self._collect_required_dependencies(
+        required_dependencies = _DependencyCollector._collect_required_dependencies(
             self.imports | self.fn_internal_imports
         )
 
@@ -908,6 +939,92 @@ def _run_ruff(code: str) -> str:
         return processed_code
     finally:
         tmp_path.unlink()
+
+
+def get_qualified_name(fn: Callable) -> str:
+    """Return the simplified qualified name of a function.
+
+    If the function is defined locally, return the name after '<locals>.';
+    otherwise, return the last non-empty part after splitting by '.'.
+
+    Args:
+        fn: The function to get the qualified name from.
+
+    Returns:
+        The simplified qualified name of the function.
+    """
+    qualified_name = fn.__qualname__
+    if "<locals>." in qualified_name:
+        return qualified_name.split("<locals>.")[-1]
+    else:
+        parts = [part for part in qualified_name.split(".") if part]
+        return parts[-1] if parts else qualified_name
+
+
+@dataclass(frozen=True, kw_only=True)
+class DependencyInfo:
+    """Represents the dependency information for a closure."""
+
+    version: str
+    """The version of the dependency."""
+
+    extras: list[str] | None
+    """The extras required for the dependency."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class Closure:
+    """Represents the closure of a function."""
+
+    name: str
+    """The name of the function."""
+
+    signature: str
+    """The signature of the function."""
+
+    code: str
+    """The code of the function."""
+
+    hash: str
+    """The hash of the closure."""
+
+    dependencies: dict[str, DependencyInfo]
+    """The dependencies of the closure."""
+
+    @classmethod
+    @lru_cache(maxsize=128)
+    def from_fn(cls, fn: Callable[..., Any]) -> Closure:
+        """Create a closure from a function.
+
+        Args:
+            fn: The function to analyze
+
+        Returns:
+            Closure: The closure of the function.
+        """
+        collector = _DependencyCollector()
+        imports, assignments, source_code, dependencies = collector.collect(fn)
+        code = "{imports}\n\n{assignments}\n\n{source_code}".format(
+            imports="\n".join(imports),
+            assignments="\n".join(assignments),
+            source_code="\n\n".join(source_code),
+        )
+        formatted_code = _run_ruff(code)
+        hash_value = hashlib.sha256(formatted_code.encode("utf-8")).hexdigest()
+
+        return cls(
+            name=get_qualified_name(fn),
+            signature=_run_ruff(_clean_source_code(fn, exclude_fn_body=True)).strip(),
+            code=formatted_code,
+            hash=hash_value,
+            dependencies={
+                name: DependencyInfo(
+                    version=dep_info["version"],
+                    extras=dep_info.get("extras"),
+                )
+                for name, dep_info in dependencies.items()
+            },
+        )
 
 
 __all__ = ["Closure", "DependencyInfo"]
