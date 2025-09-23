@@ -21,13 +21,16 @@ classifiers = [
 ]
 dependencies = [
     "httpx>=0.28.1",
+    "libcst>=1.0.0",
     "opentelemetry-api>=1.36.0",
     "opentelemetry-instrumentation>=0.57b0",
     "opentelemetry-sdk>=1.36.0",
     "orjson>=3.10.0",
+    "packaging>=20.0",
     "pydantic>=2.8.0",
     "pydantic-settings==2.4.0",
     "rich>=13.0.0",
+    "ruff>=0.12.7",
     "wrapt>=1.17.2",
 ]
 
@@ -36,8 +39,9 @@ openai = ["openai>=1.98.0"]
 anthropic = ["anthropic>=0.63.0"]
 
 [dependency-groups]
-dev = ["pyright>=1.1.403", "ruff>=0.12.7", "pre-commit>=3.5.0"]
+dev = ["pyright>=1.1.403", "pre-commit>=3.5.0"]
 test = [
+    "openai>=1.98.0",
     "pytest>=8.0.0",
     "pytest-asyncio>=0.23.0",
     "pytest-cov>=4.1.0",
