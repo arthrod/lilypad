@@ -9,6 +9,9 @@ from pydantic import Field, BaseModel
 from lilypad._internal.closure import Closure
 
 
+SELF_REF = __name__
+
+
 def imported_fn() -> str:
     return "Hello, world!"
 

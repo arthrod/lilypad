@@ -8,10 +8,10 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any, NewType, overload
 
-from .._generated.errors.not_found_error import NotFoundError
 from .._generated.types.dependency_info import DependencyInfo
 from .client import get_async_client, get_sync_client
 from .closure import Closure
+from .errors import ClosureComputationError, NotFoundError
 from .protocols import AsyncFunction, SyncFunction, fn_is_async
 from .spans import Span
 from .tracing import (
@@ -65,18 +65,26 @@ class AsyncVersionedResult(AsyncTracedResult[R]):
 class _BaseVersionedFunction(_BaseTracedFunction[P, R, Any]):
     """Base class for versioned functions."""
 
-    closure: Closure = field(init=False)
+    closure: Closure | None = field(init=False, default=None)
 
     def __post_init__(self) -> None:
         super().__post_init__()
-        self.closure = Closure.from_fn(self.fn)
+        try:
+            self.closure = Closure.from_fn(self.fn)
+        except ClosureComputationError as e:
+            logger.warning(
+                "Failed to build closure for %s; continuing without version registration: %s",
+                e.qualified_name,
+                e,
+            )
 
     @contextmanager
     def _versioned_span(
         self, function_uuid: str | None, *args: P.args, **kwargs: P.kwargs
     ) -> Generator[Span, None, None]:
         with super()._span(*args, **kwargs) as span:
-            span.set(function_hash=self.closure.hash)
+            if self.closure is not None:
+                span.set(function_hash=self.closure.hash)
             if function_uuid:
                 span.set(function_uuid=function_uuid)
             yield span
@@ -124,6 +132,8 @@ class VersionedFunction(_BaseVersionedFunction[P, R], BaseSyncTracedFunction[P, 
 
     def _ensure_registration(self) -> str | None:
         """Returns function UUID after ensuring registration with API."""
+        if self.closure is None:
+            return None
         try:
             client = get_sync_client()
         except Exception as e:
@@ -192,6 +202,8 @@ class AsyncVersionedFunction(
 
     async def _ensure_registration(self) -> str | None:
         """Returns function UUID after ensuring registration with API."""
+        if self.closure is None:
+            return None
         try:
             client = get_async_client()
         except Exception as e:
@@ -232,18 +244,18 @@ class VersionDecorator:
     """Tags to be associated with versioned function calls."""
 
     @overload
-    def __call__(
-        self,
-        fn: SyncFunction[P, R],
-    ) -> VersionedFunction[P, R]:
-        """Overload for applying decorator to an async function."""
-        ...
-
-    @overload
     def __call__(  # pyright: ignore[reportOverlappingOverload]
         self,
         fn: AsyncFunction[P, R],
     ) -> AsyncVersionedFunction[P, R]:
+        """Overload for applying decorator to an async function."""
+        ...
+
+    @overload
+    def __call__(
+        self,
+        fn: SyncFunction[P, R],
+    ) -> VersionedFunction[P, R]:
         """Overload for applying decorator to an async function."""
         ...
 
@@ -265,16 +277,16 @@ def version(__fn: None = None, *, tags: list[str] | None = None) -> VersionDecor
 
 
 @overload
-def version(__fn: SyncFunction[P, R], *, tags: None = None) -> VersionedFunction[P, R]:
-    """Overload for directly (no argument) decorating a synchronous function"""
-    ...
-
-
-@overload
 def version(  # pyright: ignore[reportOverlappingOverload]
     __fn: AsyncFunction[P, R], *, tags: None = None
 ) -> AsyncVersionedFunction[P, R]:
     """Overload for directly (no argument) decorating an asynchronous function"""
+    ...
+
+
+@overload
+def version(__fn: SyncFunction[P, R], *, tags: None = None) -> VersionedFunction[P, R]:
+    """Overload for directly (no argument) decorating a synchronous function"""
     ...
 
 

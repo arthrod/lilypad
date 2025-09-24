@@ -42,7 +42,18 @@ class VersionResolutionError(LilypadException):
     """Raised when a version reference cannot be resolved."""
 
 
+class ClosureComputationError(LilypadException):
+    """Raised when the closure for a function cannot be computed properly."""
+
+    qualified_name: str
+
+    def __init__(self, qualified_name: str) -> None:
+        """Initializes an instance of `ClosureComputationError`."""
+        self.qualified_name = qualified_name
+
+
 __all__ = [
+    "ClosureComputationError",
     "ConfigurationError",
     "LilypadException",
     "NotFoundError",

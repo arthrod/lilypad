@@ -18,12 +18,14 @@ from functools import cached_property, lru_cache
 from pathlib import Path
 from textwrap import dedent
 from types import ModuleType
-from typing import Any, TypeVar, cast
+from typing import Annotated, Any, TypedDict, TypeVar, cast, get_args, get_origin
 
 import libcst as cst
 import libcst.matchers as m
 from libcst import MaybeSentinel
 from packaging.requirements import Requirement
+
+from .errors import ClosureComputationError
 
 logger = logging.getLogger(__name__)
 
@@ -179,15 +181,8 @@ class _AttributePath:
             else:
                 break
 
-        if not components:
-            return None
-
         components.reverse()
         return cls(components=components)
-
-    def __str__(self) -> str:
-        """Returns the full dotted path as strings."""
-        return self.full_path
 
     def __bool__(self) -> bool:
         """Returns True if components exist."""
@@ -375,12 +370,14 @@ def _collect_parameter_names(tree: ast.Module) -> set[str]:
 def _extract_types(annotation: Any) -> set[type]:
     """Returns set of types found in a type annotation."""
     types_found: set[type] = set()
-    origin = getattr(annotation, "__origin__", None)
+    origin = get_origin(annotation)
+
     if origin is not None:
-        if origin.__name__ == "Annotated":
-            types_found |= _extract_types(annotation.__args__[0])
+        if origin is Annotated:
+            base_annotation, *_ = get_args(annotation)
+            types_found |= _extract_types(base_annotation)
         else:
-            for arg in annotation.__args__:
+            for arg in get_args(annotation):
                 types_found |= _extract_types(arg)
     elif isinstance(annotation, type) and not _is_stdlib_or_builtin(annotation):
         types_found.add(annotation)
@@ -431,15 +428,19 @@ class _DefinitionCollector(ast.NodeVisitor):
             if decorator_func := getattr(self.module, decorator_node.id, None):
                 self.definitions_to_include.append(decorator_func)
         elif isinstance(decorator_node, ast.Attribute):
-            if not (attr_path := _AttributePath.from_ast_node(decorator_node)):
-                return
-            if attr_path.full_path not in self.used_names:
-                return
-            if not (base_module := getattr(self.module, attr_path.base_name, None)):
-                return
-            if not (definition := getattr(base_module, attr_path.last_attribute, None)):
-                return
-            self.definitions_to_include.append(definition)
+            attr_path = _AttributePath.from_ast_node(decorator_node)
+            if attr_path:
+                base_module = getattr(self.module, attr_path.base_name, None)
+                if (
+                    attr_path.full_path in self.used_names
+                    and base_module
+                    and (
+                        definition := getattr(
+                            base_module, attr_path.last_attribute, None
+                        )
+                    )
+                ):
+                    self.definitions_to_include.append(definition)
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
         """Collects function definitions and their decorators."""
@@ -552,13 +553,8 @@ class _QualifiedNameRewriter(cst.CSTTransformer):
     ) -> cst.Name | cst.Attribute:
         """Returns simplified name if attribute refers to local definition."""
         names = self._gather_attribute_chain(updated_node)
-
-        if not names:
-            return updated_node
-
-        final_name = names[-1]
-        if final_name in self.local_names:
-            return cst.Name(value=final_name)
+        if names and names[-1] in self.local_names:
+            return cst.Name(value=names[-1])
 
         return updated_node
 
@@ -577,14 +573,12 @@ def _get_class_from_unbound_method(method: Callable[..., Any]) -> type | None:
     """Returns the class that contains the given unbound method."""
     qualname = method.__qualname__
     parts = qualname.split(".")
-    if len(parts) < 2:
-        return None
     class_qualname = ".".join(parts[:-1])
 
     for obj in gc.get_objects():
         try:
             object_is_type = isinstance(obj, type)
-        except:
+        except Exception:
             continue
         if object_is_type and getattr(obj, "__qualname__", None) == class_qualname:
             return obj
@@ -679,11 +673,11 @@ class _DependencyCollector:
             self.user_defined_imports.update(import_collector.user_defined_imports)
 
     @staticmethod
-    def _extract_definition(definition: Callable[..., Any] | type) -> Any:
+    def _extract_definition(
+        definition: Callable[..., Any] | type | property,
+    ) -> Callable[..., Any] | type | None:
         """Returns the actual definition from decorators and properties."""
         if isinstance(definition, property):
-            if definition.fget is None:
-                return None
             return definition.fget
 
         if isinstance(definition, cached_property) or (
@@ -744,22 +738,29 @@ class _DependencyCollector:
             self._collect_imports_and_source_code(definition, False)
 
     def _collect_imports_and_source_code(
-        self, definition: Callable[..., Any] | type, include_source: bool
+        self,
+        definition: Callable[..., Any] | type | property,
+        include_source: bool,
     ) -> None:
         """Collects imports and optionally source code for a definition."""
         try:
             if _is_stdlib_or_builtin(definition) or isinstance(definition, ModuleType):
                 return
 
-            definition = _DependencyCollector._extract_definition(definition)
-            if definition is None:
+            if isinstance(definition, property) and definition.fget is None:
                 return
 
-            source = self._get_source_code(definition)
+            extracted_definition = _DependencyCollector._extract_definition(definition)
+            if extracted_definition is None:
+                return
+
+            callable_definition = cast(Callable[..., Any] | type, extracted_definition)
+
+            source = self._get_source_code(callable_definition)
             if source is None:
                 return
 
-            module = inspect.getmodule(definition)
+            module = inspect.getmodule(callable_definition)
             if not module or _is_third_party(module, self.site_packages):
                 return
 
@@ -961,8 +962,7 @@ def get_qualified_name(fn: Callable) -> str:
         return parts[-1] if parts else qualified_name
 
 
-@dataclass(frozen=True, kw_only=True)
-class DependencyInfo:
+class DependencyInfo(TypedDict):
     """Represents the dependency information for a closure."""
 
     version: str
@@ -1001,6 +1001,9 @@ class Closure:
 
         Returns:
             Closure: The closure of the function.
+
+        Raises:
+            ClosureComputationError: if the closure cannot be computed properly.
         """
         collector = _DependencyCollector()
         imports, assignments, source_code, dependencies = collector.collect(fn)
@@ -1009,11 +1012,15 @@ class Closure:
             assignments="\n".join(assignments),
             source_code="\n\n".join(source_code),
         )
-        formatted_code = _run_ruff(code)
+        qualified_name = get_qualified_name(fn)
+        try:
+            formatted_code = _run_ruff(code)
+        except subprocess.CalledProcessError:
+            raise ClosureComputationError(qualified_name=qualified_name)
         hash_value = hashlib.sha256(formatted_code.encode("utf-8")).hexdigest()
 
         return cls(
-            name=get_qualified_name(fn),
+            name=qualified_name,
             signature=_run_ruff(_clean_source_code(fn, exclude_fn_body=True)).strip(),
             code=formatted_code,
             hash=hash_value,

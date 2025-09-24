@@ -151,7 +151,7 @@ class _BaseTracedFunction(Generic[P, R, FunctionT], ABC):
                     json_dumps(param_value)
                     arg_values[param_name] = param_value
                 except (TypeError, ValueError):
-                    arg_values[param_name] = str(param_value)
+                    arg_values[param_name] = repr(param_value)
 
         return arg_types, arg_values
 
@@ -182,7 +182,7 @@ class _BaseTracedFunction(Generic[P, R, FunctionT], ABC):
             try:
                 output = json_dumps(result)
             except (TypeError, ValueError):
-                output = str(result)
+                output = repr(result)
 
         span.set(**{"lilypad.trace.output": output})
 
@@ -314,14 +314,14 @@ def trace(__fn: None = None, *, tags: list[str] | None = None) -> TraceDecorator
 
 
 @overload
-def trace(__fn: SyncFunction[P, R], *, tags: None = None) -> TracedFunction[P, R]:
-    """Overload for directly (no argument) decorating a synchronous function"""
+def trace(__fn: AsyncFunction[P, R], *, tags: None = None) -> AsyncTracedFunction[P, R]:  # pyright: ignore[reportOverlappingOverload]
+    """Overload for directly (no argument) decorating an asynchronous function"""
     ...
 
 
 @overload
-def trace(__fn: AsyncFunction[P, R], *, tags: None = None) -> AsyncTracedFunction[P, R]:  # pyright: ignore[reportOverlappingOverload]
-    """Overload for directly (no argument) decorating an asynchronous function"""
+def trace(__fn: SyncFunction[P, R], *, tags: None = None) -> TracedFunction[P, R]:
+    """Overload for directly (no argument) decorating a synchronous function"""
     ...
 
 

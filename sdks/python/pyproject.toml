@@ -166,7 +166,12 @@ ignore = ["src/lilypad/_generated"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = ["-v"]
+addopts = [
+    "-v",
+    "--cov=src/lilypad",
+    "--cov-report=term-missing",
+    "--cov-fail-under=100",
+]
 asyncio_mode = "auto"
 markers = ["vcr: Mark test to use VCR.py for HTTP request recording/playback"]
 
@@ -183,6 +188,7 @@ exclude_lines = [
     "raise NotImplementedError",
     "pass",
     "except ImportError:",
+    "\\.\\.\\."
 ]
 exclude_also = ["@overload", "@abstractmethod", "if TYPE_CHECKING:"]
 precision = 2

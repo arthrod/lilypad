@@ -5,6 +5,7 @@ from contextlib import suppress
 from ._internal.client import AsyncLilypad, Lilypad
 from ._internal.configuration import CryptoIdGenerator, configure
 from ._internal.errors import (
+    ClosureComputationError,
     ConfigurationError,
     LilypadException,
     NotFoundError,
@@ -13,7 +14,7 @@ from ._internal.errors import (
     VersionResolutionError,
 )
 from ._internal.settings import settings
-from ._internal.spans import span, Span
+from ._internal.spans import Span, span
 from ._internal.tracing import trace
 from ._internal.versioning import version
 
@@ -25,6 +26,7 @@ with suppress(ImportError):
 
 __all__ = [
     "AsyncLilypad",
+    "ClosureComputationError",
     "ConfigurationError",
     "CryptoIdGenerator",
     "Lilypad",

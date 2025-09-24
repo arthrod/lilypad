@@ -1,11 +1,35 @@
 """Common test utilities for OpenTelemetry instrumentation tests."""
 
-from typing import Any
+from typing import TypedDict
 
 from opentelemetry.sdk.trace import ReadableSpan
+from opentelemetry.util.types import AttributeValue
 
 
-def extract_span_data(span: ReadableSpan) -> dict[str, Any]:
+class SpanStatus(TypedDict):
+    """Span status information."""
+
+    status_code: str
+    description: str | None
+
+
+class SpanEvent(TypedDict):
+    """Span event information."""
+
+    name: str
+    attributes: dict[str, AttributeValue]
+
+
+class SpanData(TypedDict):
+    """Complete span data for testing."""
+
+    name: str
+    attributes: dict[str, AttributeValue]
+    status: SpanStatus
+    events: list[SpanEvent]
+
+
+def extract_span_data(span: ReadableSpan) -> SpanData:
     """Extract serializable data from a span for snapshot testing.
 
     Args:

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import logging
 import time
-import traceback
 from collections.abc import Sequence
 
 from opentelemetry.sdk.trace import ReadableSpan
@@ -78,19 +77,16 @@ class LilypadOTLPExporter(SpanExporter):
         if not spans:
             return SpanExportResult.SUCCESS
 
-        attempts = 0
+        exceptions: list[Exception] = []
         delay = 0.1
 
-        while attempts < self.max_retry_attempts:
+        for i in range(self.max_retry_attempts):
+            if i > 0:
+                time.sleep(delay)
+                delay = min(delay * 2, 5.0)
+
             try:
                 otlp_data = self._convert_spans_to_otlp(spans)
-
-                if not hasattr(self.client, "traces"):
-                    logger.error(
-                        "Lilypad client does not have traces endpoint - spans cannot be exported"
-                    )
-                    return SpanExportResult.FAILURE
-
                 response = self.client.traces.create(resource_spans=otlp_data)
 
                 if (
@@ -107,20 +103,14 @@ class LilypadOTLPExporter(SpanExporter):
                 return SpanExportResult.SUCCESS
 
             except Exception as e:
-                attempts += 1
-
-                if attempts >= self.max_retry_attempts:
-                    logger.error(
-                        f"Failed to export spans after {attempts} attempts: {e}"
-                    )
-                    logger.error(f"Traceback:\n{traceback.format_exc()}")
-                    return SpanExportResult.FAILURE
-
+                exceptions.append(e)
                 logger.warning(
-                    f"Export attempt {attempts} failed, retrying in {delay}s: {e}"
+                    f"Export attempt {i + 1} failed, retrying in {delay}s: {e}"
                 )
-                time.sleep(delay)
-                delay = min(delay * 2, 5.0)
+
+        logger.error(
+            f"Failed to export spans after {self.max_retry_attempts} attempts: {exceptions}"
+        )
 
         return SpanExportResult.FAILURE
 
@@ -138,9 +128,10 @@ class LilypadOTLPExporter(SpanExporter):
         resource_spans_map = {}
 
         for span in spans:
-            context = span.get_span_context()
-            if not context or not context.is_valid:
-                logger.warning(f"Skipping span without valid context: {span.name}")
+            try:
+                otlp_span = self._convert_span(span)
+            except ValueError as e:
+                logger.warning(f"Skipping span due to error: {e}")
                 continue
 
             resource_key = id(span.resource) if span.resource else "default"
@@ -183,7 +174,6 @@ class LilypadOTLPExporter(SpanExporter):
                     "spans": [],
                 }
 
-            otlp_span = self._convert_span(span)
             resource_spans_map[resource_key]["scope_spans"][scope_key]["spans"].append(
                 otlp_span
             )
@@ -210,6 +200,9 @@ class LilypadOTLPExporter(SpanExporter):
 
     def _convert_span(self, span: ReadableSpan) -> Span:
         """Convert a single ReadableSpan to OTLP format."""
+        context = span.get_span_context()
+        if not context or not context.is_valid:
+            raise ValueError(f"Cannot export span without valid context: {span.name}")
 
         attributes = []
         if span.attributes:
@@ -228,10 +221,6 @@ class LilypadOTLPExporter(SpanExporter):
                 code=span.status.status_code.value,
                 message=span.status.description or "",
             )
-
-        context = span.get_span_context()
-        if not context or not context.is_valid:
-            raise ValueError(f"Cannot export span without valid context: {span.name}")
 
         trace_id = format(context.trace_id, "032x")
         span_id = format(context.span_id, "016x")
@@ -264,22 +253,21 @@ class LilypadOTLPExporter(SpanExporter):
         Returns:
             A KeyValueValue object for the Lilypad API
         """
-        if isinstance(value, bool):
+        if isinstance(value, str):
+            return KeyValueValue(string_value=value)
+        elif isinstance(value, bool):
             return KeyValueValue(bool_value=value)
         elif isinstance(value, int):
             return KeyValueValue(int_value=str(value))
         elif isinstance(value, float):
             return KeyValueValue(double_value=value)
-        elif isinstance(value, str):
-            return KeyValueValue(string_value=value)
-        elif isinstance(value, Sequence) and not isinstance(value, str):
-            return KeyValueValue(string_value=str(list(value)))
         else:
-            return KeyValueValue(string_value=str(value))
+            return KeyValueValue(string_value=str(list(value)))
 
     def shutdown(self) -> None:
         """Shutdown the exporter and clean up resources."""
 
+    # TODO: implement the force flush method
     def force_flush(self, timeout_millis: int = 30000) -> bool:
         """Force flush any pending data.
 
@@ -289,4 +277,4 @@ class LilypadOTLPExporter(SpanExporter):
         Returns:
             True if flush completed successfully.
         """
-        return True
+        return True  # pragma: no cover

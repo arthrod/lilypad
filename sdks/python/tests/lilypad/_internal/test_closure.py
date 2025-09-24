@@ -1,67 +1,74 @@
 """Tests for the `Closure` class"""
 
 import os
-import inspect
 import subprocess
-import importlib.metadata
+from unittest.mock import Mock, patch
 from uuid import UUID
-from unittest.mock import Mock
-from collections.abc import Callable
 
 import pytest
+from inline_snapshot import snapshot
 
-from lilypad._internal.closure import Closure, DependencyInfo, get_qualified_name
+from lilypad._internal.closure import Closure, get_qualified_name
+from lilypad._internal.errors import ClosureComputationError
 
 from .closure_test_functions import (
-    sub_fn,
-    inner_fn,
-    single_fn,
+    aliased_import_fn,
+    aliased_module_import_fn,
+    annotated_assignment_fn,
+    annotated_container_fn,
+    annotated_dependency_fn,
+    annotated_input_arg_fn,
     built_in_fn,
+    closure_inside_decorator_fn,
+    closure_inside_imported_decorator_fn,
+    closure_with_long_function_name_that_wraps_around_fn,
+    closure_with_properties_fn,
     datetime_fn,
     decorated_fn,
-    inner_sub_fn,
-    global_var_fn,
-    type_alias_fn,
-    inner_class_fn,
-    third_party_fn,
-    dotted_import_fn,
-    self_fn_class_fn,
-    aliased_import_fn,
-    fn_inside_class_fn,
-    multi_decorated_fn,
-    standard_import_fn,
-    internal_imports_fn,
-    annotated_input_arg_fn,
-    sub_fn_inside_class_fn,
-    user_defined_import_fn,
-    annotated_assignment_fn,
-    aliased_module_import_fn,
-    closure_with_properties_fn,
-    closure_inside_decorator_fn,
     decorated_with_model_fn,
-    user_defined_from_import_fn,
-    user_defined_class_import_fn,
-    user_defined_dotted_import_fn,
-    user_defined_aliased_import_fn,
-    user_defined_class_from_import_fn,
+    dotted_import_fn,
+    fakepkg_import_fn,
+    fn_inside_class_fn,
+    global_var_fn,
     import_with_different_dist_name_fn,
-    closure_inside_imported_decorator_fn,
+    inner_class_fn,
+    inner_fn,
+    inner_sub_fn,
+    internal_imports_fn,
+    kwarg_rich_fn,
+    multi_decorated_fn,
+    nested_class_guard_fn,
+    property_missing_getter_fn,
+    registry_decorated_fn,
+    self_fn_class_fn,
+    single_fn,
+    standard_import_fn,
+    sub_fn,
+    sub_fn_inside_class_fn,
+    third_party_fn,
+    type_alias_fn,
     user_defined_aliased_class_import_fn,
     user_defined_aliased_dotted_import_fn,
-    user_defined_aliased_module_import_fn,
+    user_defined_aliased_import_fn,
     user_defined_aliased_module_import_class_fn,
-    closure_with_long_function_name_that_wraps_around_fn,
+    user_defined_aliased_module_import_fn,
+    user_defined_class_from_import_fn,
+    user_defined_class_import_fn,
+    user_defined_dotted_import_fn,
+    user_defined_from_import_fn,
+    user_defined_import_fn,
+    user_defined_plain_import_fn,
 )
 from .closure_test_functions.main import (
     Chatbot,
-    handle_issue,
-    raw_string_fn,
-    multiple_literal_fn,
-    fn_using_time_module,
-    fn_using_random_module,
-    multi_joined_string_fn,
     empty_body_fn_docstrings,
+    fn_using_random_module,
+    fn_using_time_module,
+    handle_issue,
+    multi_joined_string_fn,
+    multiple_literal_fn,
     nested_base_model_definitions,
+    raw_string_fn,
 )
 
 lilypad_extras = [
@@ -79,470 +86,1093 @@ lilypad_extras = [
 ]
 
 
-def _expected(fn: Callable) -> str:
-    return inspect.cleandoc(fn.__doc__ or "") + "\n"
-
-
-def _assert_dependencies_equal(
-    actual: dict[str, DependencyInfo], expected: dict[str, dict]
-) -> None:
-    """Helper to compare dependencies, handling DependencyInfo objects."""
-    assert len(actual) == len(expected), (
-        f"Different number of dependencies: {len(actual)} != {len(expected)}"
-    )
-    for name, expected_info in expected.items():
-        assert name in actual, f"Missing dependency: {name}"
-        assert actual[name].version == expected_info["version"], (
-            f"Version mismatch for {name}"
-        )
-        # For extras, we'll be more lenient as they depend on what's actually installed
-        if expected_info.get("extras") is not None and actual[name].extras is not None:
-            # Just check that we have some extras, not the exact list
-            assert len(actual[name].extras) > 0, (
-                f"Expected extras for {name} but got none"
-            )
-
-
 def test_single_fn() -> None:
     """Test the `Closure` class with a single function."""
     closure = Closure.from_fn(single_fn)
-    assert closure.code == _expected(single_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
-
-    os.environ["LILYPAD_VERSIONING_INCLUDE_DOCSTRINGS"] = "true"
-    Closure.from_fn.cache_clear()
-    closure = Closure.from_fn(single_fn)
-    assert (
-        closure.code
-        == inspect.cleandoc('''
-        def single_fn() -> str:
-            """
-            def single_fn() -> str:
-                return "Hello, world!"
-            """
-            return "Hello, world!"
-        ''')
-        + "\n"
+    assert closure.code == snapshot(
+        """\
+def single_fn() -> str:
+    return "Hello, world!"
+"""
     )
-    _assert_dependencies_equal(closure.dependencies, {})
-    os.environ["LILYPAD_VERSIONING_INCLUDE_DOCSTRINGS"] = "false"
+    assert closure.dependencies == snapshot({})
 
 
 def test_sub_fn() -> None:
     """Test the `Closure` class with a sub function."""
     closure = Closure.from_fn(sub_fn)
-    assert closure.code == _expected(sub_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+def single_fn() -> str:
+    return "Hello, world!"
+
+
+def sub_fn() -> str:
+    return single_fn()
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_inner_fn() -> None:
     """Test the `Closure` class with an inner function."""
     closure = Closure.from_fn(inner_fn)
-    assert closure.code == _expected(inner_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+def inner_fn() -> str:
+    def inner() -> str:
+        return "Hello, world!"
+
+    return inner()
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_inner_class_fn() -> None:
     """Test the `Closure` class with an inner class."""
     closure = Closure.from_fn(inner_class_fn)
-    assert closure.code == _expected(inner_class_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+def inner_class_fn() -> str:
+    class Inner:
+        def __call__(self) -> str:
+            return "Hello, world!"
+
+    return Inner()()
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_inner_sub_fn() -> None:
     """Test the `Closure` class with an inner method."""
     closure = Closure.from_fn(inner_sub_fn)
-    assert closure.code == _expected(inner_sub_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+def single_fn() -> str:
+    return "Hello, world!"
+
+
+def sub_fn() -> str:
+    return single_fn()
+
+
+def inner_sub_fn() -> str:
+    def inner() -> str:
+        return sub_fn()
+
+    return inner()
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_built_in_fn() -> None:
     """Test the `Closure` class with a built-in function."""
     closure = Closure.from_fn(built_in_fn)
-    assert closure.code == _expected(built_in_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+from typing import Literal
+
+
+def built_in_fn() -> Literal["Hello, world!"]:
+    return "Hello, world!"
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_third_party_fn() -> None:
     """Test the `Closure` class with a third-party function."""
     closure = Closure.from_fn(third_party_fn)
-    assert closure.code == _expected(third_party_fn)
-    _assert_dependencies_equal(
-        closure.dependencies,
-        {
-            "pydantic": {
-                "version": importlib.metadata.version("pydantic"),
-                "extras": None,
-            }
-        },
+    assert closure.code == snapshot(
+        """\
+from pydantic import BaseModel
+
+
+class BaseMessageParam(BaseModel):
+    role: str
+    content: str
+
+
+def third_party_fn() -> BaseMessageParam:
+    return BaseMessageParam(role="user", content="Hello, world!")
+"""
+    )
+    assert closure.dependencies == snapshot(
+        {"pydantic": {"version": "2.11.7", "extras": None}}
     )
 
 
 def test_decorated_fn() -> None:
     """Test the `Closure` class with a decorated function."""
     closure = Closure.from_fn(decorated_fn)
-    assert closure.code == _expected(decorated_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+def test_decorator(param: str | None = None):
+    def decorator(func):
+        func._test_param = param
+        return func
+
+    return decorator
+
+
+@test_decorator("test_param")
+def decorated_fn() -> str:
+    return "Hello, world!"
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_multi_decorated_fn() -> None:
     """Test the `Closure` class with a multi-decorated function."""
     closure = Closure.from_fn(multi_decorated_fn)
-    assert closure.code == _expected(multi_decorated_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+def log_calls(func):
+    from functools import wraps
+
+    func._call_count = 0
+
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        func._call_count += 1
+        return func(*args, **kwargs)
+
+    return wrapper
+
+
+def cache_result(func):
+    from functools import wraps
+
+    cache = {}
+
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        key = str(args) + str(kwargs)
+        if key not in cache:
+            cache[key] = func(*args, **kwargs)
+        return cache[key]
+
+    return wrapper
+
+
+@cache_result
+@log_calls
+def multi_decorated_fn(): ...
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_user_defined_import_fn() -> None:
     """Test the `Closure` class with a user-defined import."""
     closure = Closure.from_fn(user_defined_import_fn)
-    assert closure.code == _expected(user_defined_import_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+def imported_fn() -> str:
+    return "Hello, world!"
+
+
+def user_defined_import_fn() -> str:
+    return imported_fn()
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_user_defined_from_import_fn() -> None:
     """Test the `Closure` class with a user-defined from import."""
     closure = Closure.from_fn(user_defined_from_import_fn)
-    assert closure.code == _expected(user_defined_from_import_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+def imported_fn() -> str:
+    return "Hello, world!"
+
+
+def user_defined_from_import_fn() -> str:
+    return imported_fn()
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_user_defined_class_import_fn() -> None:
     """Test the `Closure` class with a user-defined class import."""
     closure = Closure.from_fn(user_defined_class_import_fn)
-    assert closure.code == _expected(user_defined_class_import_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+class ImportedClass:
+    def __call__(self) -> str:
+        return "Hello, world!"
+
+
+def user_defined_class_import_fn() -> str:
+    return ImportedClass()()
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_user_defined_class_from_import_fn() -> None:
     """Test the `Closure` class with a user-defined class from import."""
     closure = Closure.from_fn(user_defined_class_from_import_fn)
-    assert closure.code == _expected(user_defined_class_from_import_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+class ImportedClass:
+    def __call__(self) -> str:
+        return "Hello, world!"
+
+
+def user_defined_class_from_import_fn() -> str:
+    return ImportedClass()()
+"""
+    )
+    assert closure.dependencies == snapshot({})
+
+
+def test_user_defined_plain_import_fn() -> None:
+    """Test user-defined plain import handling."""
+    closure = Closure.from_fn(user_defined_plain_import_fn)
+    assert closure.code == snapshot(
+        """\
+def user_defined_plain_import_fn() -> str:
+    return closure_test_functions_pkg.other.SELF_REF
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_fn_inside_class_fn() -> None:
     """Test the `Closure` class with a function inside a class."""
     closure = Closure.from_fn(fn_inside_class_fn)
-    assert closure.code == _expected(fn_inside_class_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+def imported_fn() -> str:
+    return "Hello, world!"
+
+
+class FnInsideClass:
+    def __call__(self) -> str:
+        return imported_fn()
+
+
+def fn_inside_class_fn() -> str:
+    return FnInsideClass()()
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_sub_fn_inside_class_fn() -> None:
     """Test the `Closure` class with a sub function inside a class."""
     closure = Closure.from_fn(sub_fn_inside_class_fn)
-    assert closure.code == _expected(sub_fn_inside_class_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+def imported_fn() -> str:
+    return "Hello, world!"
+
+
+def imported_sub_fn() -> str:
+    return imported_fn()
+
+
+class SubFnInsideClass:
+    def __call__(self) -> str:
+        return imported_sub_fn()
+
+
+def sub_fn_inside_class_fn() -> str:
+    return SubFnInsideClass()()
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_self_fn_class_fn() -> None:
     """Test the `Closure` class with a method inside a class."""
     closure = Closure.from_fn(self_fn_class_fn)
-    assert closure.code == _expected(self_fn_class_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+class SelfFnClass:
+    def fn(self) -> str:
+        return "Hello, world!"
+
+    def __call__(self) -> str:
+        return self.fn()
+
+
+def self_fn_class_fn() -> str:
+    return SelfFnClass()()
+"""
+    )
+    assert closure.dependencies == snapshot({})
+
+
+def test_nested_class_guard_fn() -> None:
+    """Ensure nested class methods remain intact when GC inspection fails."""
+    closure = Closure.from_fn(nested_class_guard_fn)
+    assert closure.code == snapshot(
+        """\
+INTROSPECTION_GUARD = _IntrospectionGuard()
+
+
+def nested_class_guard_fn() -> str:
+    class Guarded:
+        def method(self) -> str:
+            return INTROSPECTION_GUARD.value
+
+    return Guarded().method()
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_standard_import_fn() -> None:
     """Test the `Closure` class with a standard import."""
     closure = Closure.from_fn(standard_import_fn)
-    assert closure.code == _expected(standard_import_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+import os
+
+
+def standard_import_fn() -> str:
+    return os.getenv("HELLO_WORLD", "Hello, world!")
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_dot_import_fn() -> None:
     """Test the `Closure` class with a dotted import."""
     closure = Closure.from_fn(dotted_import_fn)
-    assert closure.code == _expected(dotted_import_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+import importlib.metadata
+
+
+def dotted_import_fn() -> str:
+    return importlib.metadata.version("python-lilypad")
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_aliased_module_import_fn() -> None:
     """Test the `Closure` class with an aliased module import."""
     closure = Closure.from_fn(aliased_module_import_fn)
-    assert closure.code == _expected(aliased_module_import_fn)
-    _assert_dependencies_equal(
-        closure.dependencies,
-        {
-            "openai": {
-                "version": importlib.metadata.version("openai"),
-                "extras": ["realtime"],
-            }
-        },
+    assert closure.code == snapshot(
+        """\
+import openai as oai
+
+
+def aliased_module_import_fn(query: str) -> str:
+    client = oai.OpenAI()
+    completion = client.chat.completions.create(
+        model="gpt-4o-mini", messages=[{"role": "user", "content": query}]
+    )
+    return str(completion.choices[0].message.content)
+"""
+    )
+    assert closure.dependencies == snapshot(
+        {"openai": {"version": "1.98.0", "extras": None}}
     )
 
 
 def test_aliased_import_fn() -> None:
     """Test the `Closure` class with an aliased import."""
     closure = Closure.from_fn(aliased_import_fn)
-    assert closure.code == _expected(aliased_import_fn)
-    _assert_dependencies_equal(
-        closure.dependencies,
-        {
-            "openai": {
-                "version": importlib.metadata.version("openai"),
-                "extras": ["realtime"],
-            }
-        },
+    assert closure.code == snapshot(
+        """\
+from openai import OpenAI as OAI
+
+
+def aliased_import_fn(query: str) -> str:
+    client = OAI()
+    completion = client.chat.completions.create(
+        model="gpt-4o-mini", messages=[{"role": "user", "content": query}]
+    )
+    return str(completion.choices[0].message.content)
+"""
+    )
+    assert closure.dependencies == snapshot(
+        {"openai": {"version": "1.98.0", "extras": None}}
     )
 
 
 def test_user_defined_aliased_module_import_fn() -> None:
     """Test the `Closure` class with a user-defined aliased module import."""
     closure = Closure.from_fn(user_defined_aliased_module_import_fn)
-    assert closure.code == _expected(user_defined_aliased_module_import_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+def imported_fn() -> str:
+    return "Hello, world!"
+
+
+def user_defined_aliased_module_import_fn() -> str:
+    return imported_fn()
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_user_defined_aliased_module_import_class_fn() -> None:
     """Test the `Closure` class with a user-defined aliased module import."""
     closure = Closure.from_fn(user_defined_aliased_module_import_class_fn)
-    assert closure.code == _expected(user_defined_aliased_module_import_class_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+class ImportedClass:
+    def __call__(self) -> str:
+        return "Hello, world!"
+
+
+def user_defined_aliased_module_import_class_fn() -> str:
+    return ImportedClass()()
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_user_defined_aliased_import_fn() -> None:
     """Test the `Closure` class with a user-defined aliased import."""
     closure = Closure.from_fn(user_defined_aliased_import_fn)
-    assert closure.code == _expected(user_defined_aliased_import_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+def imported_fn() -> str:
+    return "Hello, world!"
+
+
+def user_defined_aliased_import_fn() -> str:
+    return imported_fn()
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_user_defined_aliased_class_import_fn() -> None:
     """Test the `Closure` class with a user-defined aliased class import."""
     closure = Closure.from_fn(user_defined_aliased_class_import_fn)
-    assert closure.code == _expected(user_defined_aliased_class_import_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+class ImportedClass:
+    def __call__(self) -> str:
+        return "Hello, world!"
+
+
+def user_defined_aliased_class_import_fn() -> str:
+    return ImportedClass()()
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_user_defined_dotted_import_fn() -> None:
     """Test the `Closure` class with a user-defined dotted import."""
     closure = Closure.from_fn(user_defined_dotted_import_fn)
-    assert closure.code == _expected(user_defined_dotted_import_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+def imported_fn() -> str:
+    return "Hello, world!"
+
+
+def user_defined_dotted_import_fn() -> str:
+    return imported_fn()
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_user_defined_aliased_dotted_import_fn() -> None:
     """Test the `Closure` class with a user-defined aliased dotted import."""
     closure = Closure.from_fn(user_defined_aliased_dotted_import_fn)
-    assert closure.code == _expected(user_defined_aliased_dotted_import_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+def imported_fn() -> str:
+    return "Hello, world!"
+
+
+def user_defined_aliased_dotted_import_fn() -> str:
+    return imported_fn()
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_annotated_input_arg_fn() -> None:
     """Test the `Closure` class with an annotated input argument."""
     closure = Closure.from_fn(annotated_input_arg_fn)
-    assert closure.code == _expected(annotated_input_arg_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+from typing import Any
+
+
+def annotated_input_arg_fn(var: Any) -> str:
+    return str(var)
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_annotated_assignment_fn() -> None:
     """Test the `Closure` class with an annotated assignment."""
     closure = Closure.from_fn(annotated_assignment_fn)
-    assert closure.code == _expected(annotated_assignment_fn)
-    _assert_dependencies_equal(
-        closure.dependencies,
-        {
-            "openai": {
-                "version": importlib.metadata.version("openai"),
-                "extras": ["realtime"],
-            }
-        },
+    assert closure.code == snapshot(
+        """\
+from openai.types.chat import ChatCompletionUserMessageParam
+
+
+def annotated_assignment_fn() -> str:
+    message: ChatCompletionUserMessageParam = {
+        "role": "user",
+        "content": "Hello, world!",
+    }
+    return str(message)
+"""
+    )
+    assert closure.dependencies == snapshot(
+        {"openai": {"version": "1.98.0", "extras": None}}
     )
 
 
 def test_internal_imports_fn() -> None:
     """Test the `Closure` class with internal imports."""
     closure = Closure.from_fn(internal_imports_fn)
-    assert closure.code == _expected(internal_imports_fn)
-    _assert_dependencies_equal(
-        closure.dependencies,
-        {
-            "openai": {
-                "version": importlib.metadata.version("openai"),
-                "extras": ["realtime"],
-            }
-        },
+    assert closure.code == snapshot(
+        """\
+def imported_fn() -> str:
+    return "Hello, world!"
+
+
+def internal_imports_fn() -> str:
+    from openai import OpenAI
+
+    client = OpenAI()
+    completion = client.chat.completions.create(
+        model="gpt-4o-mini", messages=[{"role": "user", "content": imported_fn()}]
+    )
+    return str(completion.choices[0].message.content)
+"""
+    )
+    assert closure.dependencies == snapshot(
+        {"openai": {"version": "1.98.0", "extras": None}}
     )
 
 
 def test_type_alias_fn() -> None:
     """Test the `Closure` class with a type alias."""
     closure = Closure.from_fn(type_alias_fn)
-    assert closure.code == _expected(type_alias_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+from typing import Literal, TypeAlias
+
+MyType: TypeAlias = Literal["Hello, world!"]
+
+
+def type_alias_fn() -> MyType:
+    var: MyType = "Hello, world!"
+    return var
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_global_var_fn() -> None:
     """Test the `Closure` class with a global variable."""
     closure = Closure.from_fn(global_var_fn)
-    assert closure.code == _expected(global_var_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+test_config = {"api_key": "dummy", "model": "test"}
+
+
+def test_decorator(param: str | None = None):
+    def decorator(func):
+        func._test_param = param
+        return func
+
+    return decorator
+
+
+@test_decorator(param=test_config["model"])
+def global_var_fn() -> str:
+    return "Hello, world!"
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_import_with_different_dist_name_fn() -> None:
     """Test the `Closure` class with third-party package imports."""
     closure = Closure.from_fn(import_with_different_dist_name_fn)
-    assert closure.code == _expected(import_with_different_dist_name_fn)
-    _assert_dependencies_equal(
-        closure.dependencies,
-        {
-            "httpx": {
-                "version": importlib.metadata.version("httpx"),
-                "extras": None,
-            }
-        },
+    assert closure.code == snapshot(
+        """\
+import httpx
+
+
+def import_with_different_dist_name_fn() -> type[httpx.Client]:
+    return httpx.Client
+"""
+    )
+    assert closure.dependencies == snapshot(
+        {"httpx": {"version": "0.28.1", "extras": None}}
     )
 
 
 def test_closure_inside_decorator_fn() -> None:
     """Test the `Closure` class inside a decorator."""
     closure = closure_inside_decorator_fn()
-    assert closure.code == _expected(closure_inside_decorator_fn)
-    _assert_dependencies_equal(
-        closure.dependencies,
-        {
-            "lilypad-sdk": {
-                "version": importlib.metadata.version("lilypad-sdk"),
-                "extras": lilypad_extras,
-            }
-        },
+    assert closure.code == snapshot(
+        """\
+from collections.abc import Callable
+from functools import wraps
+
+from lilypad._internal.closure import Closure
+
+
+def _decorator(fn: Callable) -> Callable[[], Closure]:
+    @wraps(fn)
+    def inner() -> Closure:
+        return Closure.from_fn(fn)
+
+    return inner
+
+
+@_decorator
+def closure_inside_decorator_fn() -> str:
+    return "Hello, world!"
+"""
+    )
+    assert closure.dependencies == snapshot(
+        {"lilypad-sdk": {"version": "1.0.0a0", "extras": ["anthropic", "openai"]}}
     )
 
 
 def test_closure_inside_imported_decorator_fn() -> None:
     """Test the `Closure` class inside an imported decorator."""
     closure = closure_inside_imported_decorator_fn()
-    assert closure.code == _expected(closure_inside_imported_decorator_fn)
-    _assert_dependencies_equal(
-        closure.dependencies,
-        {
-            "lilypad-sdk": {
-                "version": importlib.metadata.version("lilypad-sdk"),
-                "extras": lilypad_extras,
-            }
-        },
+    assert closure.code == snapshot(
+        """\
+from collections.abc import Callable
+from functools import wraps
+
+from lilypad._internal.closure import Closure
+
+
+def imported_decorator(fn: Callable) -> Callable[[], Closure]:
+    @wraps(fn)
+    def inner() -> Closure:
+        return Closure.from_fn(fn)
+
+    return inner
+
+
+@imported_decorator
+def closure_inside_imported_decorator_fn() -> str:
+    return "Hello, world!"
+"""
+    )
+    assert closure.dependencies == snapshot(
+        {"lilypad-sdk": {"version": "1.0.0a0", "extras": ["anthropic", "openai"]}}
     )
 
 
 def test_closure_with_properties_fn() -> None:
     """Test the fn with properties."""
     closure = Closure.from_fn(closure_with_properties_fn)
-    assert closure.code == _expected(closure_with_properties_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+from functools import cached_property
+
+
+class MockClient:
+    @cached_property
+    def foo(self) -> str:
+        return "Hello, "
+
+    @property
+    def bar(self) -> str:
+        return "world!"
+
+
+def closure_with_properties_fn() -> str:
+    model = MockClient()
+    assert isinstance(model, MockClient)
+    return model.foo + model.bar
+"""
+    )
+    assert closure.dependencies == snapshot({})
+
+
+def test_kwarg_rich_fn_handles_variadic_parameters() -> None:
+    """Test the closure preserves globals when variadic args are used."""
+    closure = Closure.from_fn(kwarg_rich_fn)
+    assert closure.code == snapshot(
+        """\
+def kwarg_rich_fn(*values: int, keyword: int, **extras: int) -> int:
+    global GLOBAL_STATE
+    total = sum(values) + keyword + sum(extras.values())
+    GLOBAL_STATE = "updated"
+    return total
+"""
+    )
+    assert closure.dependencies == snapshot({})
+
+
+def test_registry_decorated_fn_handles_subscript_decorator() -> None:
+    """Ensure decorators accessed via subscription are handled."""
+    Closure.from_fn.cache_clear()
+    closure = Closure.from_fn(registry_decorated_fn)
+    assert closure.code == snapshot(
+        """\
+DECORATOR_REGISTRY = [test_decorator("registry")]
+
+
+def registry_decorated_fn() -> str:
+    @DECORATOR_REGISTRY[0]
+    def inner() -> str:
+        return "Hello, registry!"
+
+    return inner()
+"""
+    )
+    assert closure.dependencies == snapshot({})
+
+
+def test_annotated_container_fn_collects_types() -> None:
+    """Ensure class annotations using Annotated are preserved."""
+    Closure.from_fn.cache_clear()
+    closure = Closure.from_fn(annotated_container_fn)
+    assert closure.code == snapshot(
+        """\
+from typing import Annotated
+
+
+class AnnotatedContainer:
+    dependency: Annotated[ModuleLessDependency, "meta"]
+    collection: list[ModuleLessDependency]
+
+    def __init__(self, dependency: ModuleLessDependency) -> None:
+        self.dependency = dependency
+        self.collection = [dependency]
+
+
+def annotated_container_fn() -> AnnotatedContainer:
+    container = AnnotatedContainer(ModuleLessDependency("value"))
+    return container
+"""
+    )
+    assert closure.dependencies == snapshot({})
+
+
+def test_annotated_dependency_fn_uses_custom_type() -> None:
+    """Test the closure retains annotated dependency types."""
+    closure = Closure.from_fn(annotated_dependency_fn)
+    assert closure.code == snapshot(
+        """\
+from typing import Annotated
+
+AnnotatedDependency = Annotated[ModuleLessDependency, "meta"]
+
+
+def annotated_dependency_fn(payload: AnnotatedDependency) -> ModuleLessDependency:
+    return payload
+"""
+    )
+    assert closure.dependencies == snapshot({})
+
+
+def test_property_missing_getter_fn_skips_definition() -> None:
+    """Test the closure skips properties without getters."""
+    closure = Closure.from_fn(property_missing_getter_fn)
+    assert closure.code == snapshot(
+        """\
+class MissingGetterContainer:
+    value = property()
+
+
+def property_missing_getter_fn() -> MissingGetterContainer:
+    return MissingGetterContainer()
+"""
+    )
+    assert closure.dependencies == snapshot({})
+
+
+def test_fakepkg_import_fn_skips_missing_distribution() -> None:
+    """Ensure dependency collection skips modules without distributions."""
+    Closure.from_fn.cache_clear()
+    closure = Closure.from_fn(fakepkg_import_fn)
+    Closure.from_fn.cache_clear()
+    assert closure.dependencies == snapshot({})
 
 
 def test_closure_with_long_function_name_that_wraps_around_fn() -> None:
     """Test the `Closure` class with a long function name that wraps around."""
     closure = Closure.from_fn(closure_with_long_function_name_that_wraps_around_fn)
-    assert closure.code == _expected(
-        closure_with_long_function_name_that_wraps_around_fn
+    assert closure.code == snapshot(
+        """\
+from openai.types.chat import ChatCompletionUserMessageParam
+
+
+def closure_with_long_function_name_that_wraps_around_fn(
+    arg1: str,
+    arg2: str,
+) -> ChatCompletionUserMessageParam:
+    return {"role": "user", "content": "Hello, world!"}
+"""
     )
-    _assert_dependencies_equal(
-        closure.dependencies,
-        {
-            "openai": {
-                "version": importlib.metadata.version("openai"),
-                "extras": ["realtime"],
-            }
-        },
+    assert closure.signature == snapshot(
+        """\
+def closure_with_long_function_name_that_wraps_around_fn(
+    arg1: str,
+    arg2: str,
+) -> ChatCompletionUserMessageParam: ...\
+"""
     )
-    assert closure.signature == inspect.cleandoc("""
-        def closure_with_long_function_name_that_wraps_around_fn(
-            arg1: str,
-            arg2: str,
-        ) -> ChatCompletionUserMessageParam: ...
-        """)
 
 
 def test_datetime() -> None:
     """Test the `Closure` class with a datetime function."""
     closure = Closure.from_fn(datetime_fn)
-    assert closure.code == _expected(datetime_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+from datetime import datetime
+
+
+def datetime_fn() -> str:
+    return datetime.now().strftime("%B %d, %Y")
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_decorated_with_model_fn() -> None:
     """Test the `Closure` class with a decorator that has a model parameter."""
     closure = Closure.from_fn(decorated_with_model_fn)
-    assert closure.code == _expected(decorated_with_model_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+def test_decorator(param: str | None = None):
+    def decorator(func):
+        func._test_param = param
+        return func
+
+    return decorator
+
+
+@test_decorator(param="with_model")
+def decorated_with_model_fn() -> str:
+    return "Hello, world!"
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_multiple_literal_fn():
     """Test the `Closure` class with multiple literal functions."""
     closure = Closure.from_fn(multiple_literal_fn)
-    assert closure.code == _expected(multiple_literal_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+def multiple_literal_fn() -> str:
+    return \"\"\"Hello
+            World\"\"\"
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_raw_string_fn():
     """Test the `Closure` class with a raw string."""
     closure = Closure.from_fn(raw_string_fn)
-    assert closure.code == _expected(raw_string_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+def raw_string_fn() -> str:
+    return r\"\"\"Hello
+            World\"\"\"
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 @pytest.mark.skip("Skip this test for now. the pattern is broken")
 def test_multi_joined_string_fn():
     """Test the `Closure` class with multiple joined strings."""
     closure = Closure.from_fn(multi_joined_string_fn)
-    assert closure.code == _expected(multi_joined_string_fn)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+def multi_joined_string_fn() -> str:
+    return (
+        "Hello, -----------------------------------------------------------------"
+        "world!"
+    )
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_empty_body_fn():
     """Test the `Closure` class with an empty function body."""
 
-    # Define an empty function body here.
-    # Because it difficult to define an empty function body in main.py with the expected result.
     def empty_body_fn(): ...
 
     closure = Closure.from_fn(empty_body_fn)
-    assert closure.code == "def empty_body_fn(): ...\n"
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot("def empty_body_fn(): ...\n")
+    assert closure.dependencies == snapshot({})
 
 
 def test_empty_body_fn_docstrings():
     """Test the `Closure` class with an empty function body and docstrings."""
     closure = Closure.from_fn(empty_body_fn_docstrings)
-    assert closure.code == _expected(empty_body_fn_docstrings)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot("def empty_body_fn_docstrings(): ...\n")
+    assert closure.dependencies == snapshot({})
+
+    os.environ["LILYPAD_VERSIONING_INCLUDE_DOCSTRINGS"] = "true"
+    Closure.from_fn.cache_clear()
+    closure = Closure.from_fn(empty_body_fn_docstrings)
+    assert closure.code == snapshot('''\
+def empty_body_fn_docstrings():
+    """..."""  # noqa: D200
+''')
+    os.environ["LILYPAD_VERSIONING_INCLUDE_DOCSTRINGS"] = "false"
 
 
 def test_nested_base_model_definitions() -> None:
     """Test the `Closure` class with nested Pydantic model definitions inside a function."""
     closure = Closure.from_fn(nested_base_model_definitions)
-    assert closure.code == _expected(nested_base_model_definitions)
-    _assert_dependencies_equal(
-        closure.dependencies,
-        {
-            "pydantic": {
-                "extras": None,
-                "version": importlib.metadata.version("pydantic"),
-            },
-        },
+    assert closure.code == snapshot(
+        """\
+from pydantic import Field
+
+
+def nested_base_model_definitions(issue: str) -> str:
+    from enum import Enum
+
+    from pydantic import BaseModel, Field
+
+    class TicketPriority(str, Enum):
+        LOW = "Low"
+        MEDIUM = "Medium"
+        HIGH = "High"
+        URGENT = "Urgent"
+
+    class TicketCategory(str, Enum):
+        BUG_REPORT = "Bug Report"
+        FEATURE_REQUEST = "Feature Request"
+
+    class Ticket(BaseModel):
+        issue: str
+        category: TicketCategory
+        priority: TicketPriority
+        summary: str = Field(
+            ...,
+            description="A highlight summary of the most important details of the ticket.",
+        )
+
+    ticket = Ticket(
+        issue=issue,
+        category=TicketCategory.FEATURE_REQUEST,
+        priority=TicketPriority.MEDIUM,
+        summary="Test ticket",
+    )
+    return f"Created ticket: {ticket.summary}"
+"""
+    )
+    assert closure.dependencies == snapshot(
+        {"pydantic": {"version": "2.11.7", "extras": None}}
     )
 
 
 def test_nested_handle_issue_method() -> None:
     """Test the `Closure` class with nested handle issue method."""
     closure = Closure.from_fn(handle_issue)
-    assert closure.code == _expected(handle_issue)
-    _assert_dependencies_equal(
-        closure.dependencies,
-        {
-            "pydantic": {
-                "extras": None,
-                "version": importlib.metadata.version("pydantic"),
-            },
-        },
+    assert closure.code == snapshot(
+        """\
+from collections.abc import Callable
+from enum import Enum
+from functools import wraps
+
+from pydantic import BaseModel, Field
+
+
+class TicketPriority(str, Enum):
+    LOW = "Low"
+    MEDIUM = "Medium"
+    HIGH = "High"
+    URGENT = "Urgent"
+
+
+class TicketCategory(str, Enum):
+    BUG_REPORT = "Bug Report"
+    FEATURE_REQUEST = "Feature Request"
+
+
+class Ticket(BaseModel):
+    issue: str
+    category: TicketCategory
+    priority: TicketPriority
+    summary: str = Field(
+        ...,
+        description="A highlight summary of the most important details of the ticket.",
+    )
+
+
+def mock_decorator_fn(model, response_model) -> Callable:
+    def inner(fn):
+        @wraps(fn)
+        def wrapper(*args, **kwargs):
+            return fn(*args, **kwargs)
+
+        return wrapper
+
+    return inner
+
+
+@mock_decorator_fn(
+    "gpt-4o-mini",
+    response_model=Ticket,
+)
+def triage_issue(issue: str) -> str:
+    return "How can I help you today?"
+
+
+def customer_support_bot(issue: str, history: list[dict]) -> dict:
+    ticket = triage_issue(issue)
+    return {"computed_fields": {"ticket": ticket}}
+
+
+def handle_issue(issue: str) -> str:
+    history = []
+    response = customer_support_bot(issue, history)
+    return str(response)
+"""
+    )
+    assert closure.dependencies == snapshot(
+        {"pydantic": {"version": "2.11.7", "extras": None}}
     )
 
 
 def test_instance_method() -> None:
     """Test the `Closure` class with instance method."""
     closure = Closure.from_fn(Chatbot.instance_method)
-    assert closure.code == _expected(Chatbot.instance_method)
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.code == snapshot(
+        """\
+def test_decorator(param: str | None = None):
+    def decorator(func):
+        func._test_param = param
+        return func
+
+    return decorator
+
+
+class Chatbot:
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+    @test_decorator("instance_method")
+    def instance_method(self) -> str:
+        return f"Hello, {self.name}!"
+"""
+    )
+    assert closure.dependencies == snapshot({})
 
 
 def test_instance_method_on_local() -> None:
@@ -574,20 +1204,18 @@ def test_instance_method_on_local() -> None:
             return f"Hello, {self.name}!"
 
     closure = Closure.from_fn(LocalChatbot.instance_method)
-    expected = (
-        inspect.cleandoc("""
-        class LocalChatbot:
-            def __init__(self, name: str) -> None:
-                self.name = name
+    assert closure.code == snapshot(
+        """\
+class LocalChatbot:
+    def __init__(self, name: str) -> None:
+        self.name = name
 
-            @test_decorator("instance_method")
-            def instance_method(self) -> str:
-                return f"Hello, {self.name}!"
-        """)
-        + "\n"
+    @test_decorator("instance_method")
+    def instance_method(self) -> str:
+        return f"Hello, {self.name}!"
+"""
     )
-    assert closure.code == expected
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.dependencies == snapshot({})
 
 
 def test_from_fn_failure(monkeypatch):
@@ -603,6 +1231,24 @@ def test_from_fn_failure(monkeypatch):
 
     with pytest.raises(RuntimeError, match="Ruff failed"):
         Closure.from_fn(dummy_func)
+
+
+def test_closure_raises_when_ruff_nonzero_return() -> None:
+    """Test the closure surfaces formatter failures as ClosureComputationError."""
+    result = Mock()
+    result.returncode = 2
+    result.args = ["ruff", "check"]
+    result.stdout = ""
+    result.stderr = "error"
+
+    with patch("lilypad._internal.closure.subprocess.run", return_value=result):
+
+        def transient() -> str:
+            return "ok"
+
+        Closure.from_fn.cache_clear()
+        with pytest.raises(ClosureComputationError):
+            Closure.from_fn(transient)
 
 
 def sample_function(x: int) -> int:
@@ -629,7 +1275,6 @@ def test_get_qualified_name_handles_locals():
 
     inner_fn = outer()
     simple_name = get_qualified_name(inner_fn)
-    # Expected simple name is "inner"
     assert simple_name == "inner"
 
 
@@ -664,15 +1309,31 @@ def test_module_without_qualname_time():
     """Test the `Closure` class with a module that doesn't have __qualname__ attribute (time)."""
 
     closure = Closure.from_fn(fn_using_time_module)
-    assert closure.code == _expected(fn_using_time_module)
+    assert closure.code == snapshot(
+        """\
+import time
+
+
+def fn_using_time_module():
+    return time.time()
+"""
+    )
     assert "time" in closure.code
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.dependencies == snapshot({})
 
 
 def test_module_without_qualname_random():
     """Test the `Closure` class with a module that doesn't have __qualname__ attribute (random)."""
 
     closure = Closure.from_fn(fn_using_random_module)
-    assert closure.code == _expected(fn_using_random_module)
+    assert closure.code == snapshot(
+        """\
+import random
+
+
+def fn_using_random_module():
+    return random.random()
+"""
+    )
     assert "random" in closure.code
-    _assert_dependencies_equal(closure.dependencies, {})
+    assert closure.dependencies == snapshot({})
