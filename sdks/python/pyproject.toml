@@ -84,7 +84,7 @@ exclude = [
     "node_modules",
     "venv",
     "examples",
-    "src/lilypad/_generated/"
+    "src/lilypad/_generated/",
 ]
 line-length = 88
 output-format = "grouped"
@@ -173,6 +173,7 @@ markers = ["vcr: Mark test to use VCR.py for HTTP request recording/playback"]
 [tool.coverage.run]
 branch = false
 source = ["src/lilypad"]
+omit = ["src/lilypad/_generated/*"]
 
 [tool.coverage.report]
 exclude_lines = [
