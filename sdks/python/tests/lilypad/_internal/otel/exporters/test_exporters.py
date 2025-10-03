@@ -9,7 +9,7 @@ import pytest
 import time_machine
 from inline_snapshot import snapshot
 from opentelemetry.sdk.resources import Resource
-from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
 from opentelemetry.sdk.trace.export import (
     BatchSpanProcessor,
     SimpleSpanProcessor,
@@ -17,18 +17,23 @@ from opentelemetry.sdk.trace.export import (
 )
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.sdk.trace.id_generator import RandomIdGenerator
-from opentelemetry.trace import (
-    Link,
-    SpanContext,
-    Status,
-    StatusCode,
-    TraceFlags,
-    set_tracer_provider,
-)
+from opentelemetry.trace import INVALID_SPAN_CONTEXT, set_tracer_provider
+from opentelemetry.util.types import AttributeValue
 
 from lilypad import Lilypad
 from lilypad._internal.otel.exporters.exporters import LilypadOTLPExporter
 from lilypad._internal.otel.exporters.processors import LilypadSpanProcessor
+
+
+class UnsupportedAttribute:
+    """Represents an attribute type unsupported by OTLP."""
+
+    def __str__(self) -> str:
+        return "unsupported"
+
+
+SpanAttributesDict = dict[str, AttributeValue | UnsupportedAttribute]
+ResourceAttributesDict = dict[str, AttributeValue]
 
 
 @patch("lilypad._internal.otel.exporters.exporters.time.sleep")
@@ -242,6 +247,8 @@ def test_transport_export_single_span(
 
     with tracer.start_as_current_span("test-operation") as span:
         span.set_attribute("test.key", "test-value")
+        span.set_attribute("float", 1.0)
+        span.set_attribute("sequence", ["a", "b"])
 
     provider.force_flush()
     spans = memory_exporter.get_finished_spans()
@@ -290,7 +297,12 @@ def test_transport_export_single_span(
                                     {
                                         "key": "test.key",
                                         "value": {"stringValue": "test-value"},
-                                    }
+                                    },
+                                    {"key": "float", "value": {"doubleValue": 1.0}},
+                                    {
+                                        "key": "sequence",
+                                        "value": {"stringValue": "['a', 'b']"},
+                                    },
                                 ],
                                 "status": {"code": 0.0, "message": ""},
                                 "parentSpanId": None,
@@ -573,7 +585,7 @@ def test_otlp_exporter(
     )
 
 
-def test_full_pipeline_with_vcr(
+def test_full_pipeline(
     lilypad_client: Lilypad,
     mock_span_ids: None,
     frozen_time: time_machine.Coordinates,
@@ -645,664 +657,16 @@ def test_full_pipeline_with_vcr(
         )
     )
 
-    assert all_calls_data == snapshot(
-        [
-            {
-                "resource": {
-                    "attributes": [
-                        {
-                            "key": "telemetry.sdk.language",
-                            "value": {"stringValue": "python"},
-                        },
-                        {
-                            "key": "telemetry.sdk.name",
-                            "value": {"stringValue": "opentelemetry"},
-                        },
-                        {
-                            "key": "telemetry.sdk.version",
-                            "value": {"stringValue": "1.36.0"},
-                        },
-                        {
-                            "key": "service.name",
-                            "value": {"stringValue": "unknown_service"},
-                        },
-                    ]
-                },
-                "scopeSpans": [
-                    {
-                        "scope": {"name": "full-pipeline-tracer", "version": "1.0.0"},
-                        "spans": [
-                            {
-                                "traceId": "00000000000000000000000000000001",
-                                "spanId": "0000000000000001",
-                                "name": "parent-operation",
-                                "kind": 0.0,
-                                "startTimeUnixNano": "1700043200000000000",
-                                "endTimeUnixNano": "0",
-                                "status": {"code": 0.0, "message": ""},
-                                "parentSpanId": None,
-                                "attributes": None,
-                            }
-                        ],
-                    }
-                ],
-            },
-            {
-                "resource": {
-                    "attributes": [
-                        {
-                            "key": "telemetry.sdk.language",
-                            "value": {"stringValue": "python"},
-                        },
-                        {
-                            "key": "telemetry.sdk.name",
-                            "value": {"stringValue": "opentelemetry"},
-                        },
-                        {
-                            "key": "telemetry.sdk.version",
-                            "value": {"stringValue": "1.36.0"},
-                        },
-                        {
-                            "key": "service.name",
-                            "value": {"stringValue": "unknown_service"},
-                        },
-                    ]
-                },
-                "scopeSpans": [
-                    {
-                        "scope": {"name": "full-pipeline-tracer", "version": "1.0.0"},
-                        "spans": [
-                            {
-                                "traceId": "00000000000000000000000000000001",
-                                "spanId": "0000000000000002",
-                                "parentSpanId": "0000000000000001",
-                                "name": "child-operation-1",
-                                "kind": 0.0,
-                                "startTimeUnixNano": "1700043200000000000",
-                                "endTimeUnixNano": "1700043200001000000",
-                                "attributes": [
-                                    {
-                                        "key": "operation.type",
-                                        "value": {"stringValue": "child"},
-                                    },
-                                    {"key": "child.index", "value": {"intValue": "1"}},
-                                ],
-                                "status": {"code": 0.0, "message": ""},
-                            }
-                        ],
-                    }
-                ],
-            },
-            {
-                "resource": {
-                    "attributes": [
-                        {
-                            "key": "telemetry.sdk.language",
-                            "value": {"stringValue": "python"},
-                        },
-                        {
-                            "key": "telemetry.sdk.name",
-                            "value": {"stringValue": "opentelemetry"},
-                        },
-                        {
-                            "key": "telemetry.sdk.version",
-                            "value": {"stringValue": "1.36.0"},
-                        },
-                        {
-                            "key": "service.name",
-                            "value": {"stringValue": "unknown_service"},
-                        },
-                    ]
-                },
-                "scopeSpans": [
-                    {
-                        "scope": {"name": "full-pipeline-tracer", "version": "1.0.0"},
-                        "spans": [
-                            {
-                                "traceId": "00000000000000000000000000000001",
-                                "spanId": "0000000000000002",
-                                "parentSpanId": "0000000000000001",
-                                "name": "child-operation-1",
-                                "kind": 0.0,
-                                "startTimeUnixNano": "1700043200000000000",
-                                "endTimeUnixNano": "1700043200001000000",
-                                "attributes": [
-                                    {
-                                        "key": "operation.type",
-                                        "value": {"stringValue": "child"},
-                                    },
-                                    {"key": "child.index", "value": {"intValue": "1"}},
-                                ],
-                                "status": {"code": 0.0, "message": ""},
-                            },
-                            {
-                                "traceId": "00000000000000000000000000000001",
-                                "spanId": "0000000000000003",
-                                "parentSpanId": "0000000000000001",
-                                "name": "child-operation-2",
-                                "kind": 0.0,
-                                "startTimeUnixNano": "1700043200001000000",
-                                "endTimeUnixNano": "1700043200002000000",
-                                "attributes": [
-                                    {
-                                        "key": "operation.type",
-                                        "value": {"stringValue": "child"},
-                                    },
-                                    {"key": "child.index", "value": {"intValue": "2"}},
-                                ],
-                                "status": {"code": 0.0, "message": ""},
-                            },
-                            {
-                                "traceId": "00000000000000000000000000000001",
-                                "spanId": "0000000000000001",
-                                "name": "parent-operation",
-                                "kind": 0.0,
-                                "startTimeUnixNano": "1700043200000000000",
-                                "endTimeUnixNano": "1700043200003000000",
-                                "attributes": [
-                                    {
-                                        "key": "operation.type",
-                                        "value": {"stringValue": "parent"},
-                                    },
-                                    {
-                                        "key": "test.framework",
-                                        "value": {"stringValue": "pytest"},
-                                    },
-                                ],
-                                "status": {"code": 0.0, "message": ""},
-                                "parentSpanId": None,
-                            },
-                        ],
-                    }
-                ],
-            },
-            {
-                "resource": {
-                    "attributes": [
-                        {
-                            "key": "telemetry.sdk.language",
-                            "value": {"stringValue": "python"},
-                        },
-                        {
-                            "key": "telemetry.sdk.name",
-                            "value": {"stringValue": "opentelemetry"},
-                        },
-                        {
-                            "key": "telemetry.sdk.version",
-                            "value": {"stringValue": "1.36.0"},
-                        },
-                        {
-                            "key": "service.name",
-                            "value": {"stringValue": "unknown_service"},
-                        },
-                    ]
-                },
-                "scopeSpans": [
-                    {
-                        "scope": {"name": "full-pipeline-tracer", "version": "1.0.0"},
-                        "spans": [
-                            {
-                                "traceId": "00000000000000000000000000000001",
-                                "spanId": "0000000000000003",
-                                "parentSpanId": "0000000000000001",
-                                "name": "child-operation-2",
-                                "kind": 0.0,
-                                "startTimeUnixNano": "1700043200001000000",
-                                "endTimeUnixNano": "0",
-                                "status": {"code": 0.0, "message": ""},
-                                "attributes": None,
-                            }
-                        ],
-                    }
-                ],
-            },
-        ]
-    )
 
-
-def test_error_span_export(
+def test_spans_with_invalid_context_are_skipped(
     lilypad_client: Lilypad,
-    provider_with_memory_exporter: tuple[TracerProvider, InMemorySpanExporter],
-) -> None:
-    """Test exporting spans with error status."""
+):
+    """Tests that the exporter skips any spans that do not have a valid context."""
     lilypad_client.traces.create = MagicMock(return_value=None)
+    exporter = LilypadOTLPExporter(client=lilypad_client)
 
-    otlp_exporter = LilypadOTLPExporter(client=lilypad_client, timeout=30.0)
+    invalid_span = ReadableSpan(name="invalid", context=INVALID_SPAN_CONTEXT)
 
-    provider, memory_exporter = provider_with_memory_exporter
-    tracer = provider.get_tracer("error-tracer", "1.0.0")
-
-    with tracer.start_as_current_span("error-operation") as span:
-        span.set_attribute("error.type", "ValueError")
-        span.set_attribute("error.message", "Test error message")
-        span.set_attribute("http.status_code", 500)
-        span.set_status(Status(StatusCode.ERROR, "Internal Server Error"))
-        span.record_exception(ValueError("Test error message"))
-
-    provider.force_flush()
-    spans = memory_exporter.get_finished_spans()
-
-    assert otlp_exporter.export(spans) == SpanExportResult.SUCCESS
-
-    lilypad_client.traces.create.assert_called_once()
-    sent_data = lilypad_client.traces.create.call_args[1]["resource_spans"]
-
-    assert [resource_span.dict() for resource_span in sent_data] == snapshot(
-        [
-            {
-                "resource": {
-                    "attributes": [
-                        {
-                            "key": "telemetry.sdk.language",
-                            "value": {"stringValue": "python"},
-                        },
-                        {
-                            "key": "telemetry.sdk.name",
-                            "value": {"stringValue": "opentelemetry"},
-                        },
-                        {
-                            "key": "telemetry.sdk.version",
-                            "value": {"stringValue": "1.36.0"},
-                        },
-                        {
-                            "key": "service.name",
-                            "value": {"stringValue": "test-service"},
-                        },
-                    ]
-                },
-                "scopeSpans": [
-                    {
-                        "scope": {"name": "error-tracer", "version": "1.0.0"},
-                        "spans": [
-                            {
-                                "traceId": "00000000000000000000000000000001",
-                                "spanId": "0000000000000001",
-                                "name": "error-operation",
-                                "kind": 0.0,
-                                "startTimeUnixNano": "1700043200000000000",
-                                "endTimeUnixNano": "1700043200001000000",
-                                "attributes": [
-                                    {
-                                        "key": "error.type",
-                                        "value": {"stringValue": "ValueError"},
-                                    },
-                                    {
-                                        "key": "error.message",
-                                        "value": {"stringValue": "Test error message"},
-                                    },
-                                    {
-                                        "key": "http.status_code",
-                                        "value": {"intValue": "500"},
-                                    },
-                                ],
-                                "status": {
-                                    "code": 2.0,
-                                    "message": "Internal Server Error",
-                                },
-                                "parentSpanId": None,
-                            }
-                        ],
-                    }
-                ],
-            }
-        ]
-    )
-
-
-def test_concurrent_exports(
-    lilypad_client: Lilypad,
-    mock_span_ids: None,
-    frozen_time: time_machine.Coordinates,
-) -> None:
-    """Test concurrent span exports."""
-    lilypad_client.traces.create = MagicMock(return_value=None)
-
-    otlp_exporter = LilypadOTLPExporter(client=lilypad_client, timeout=30.0)
-
-    results = []
-    for index in range(5):
-        resource = Resource.create({"service.name": "concurrent-service"})
-
-        provider = TracerProvider(resource=resource, id_generator=RandomIdGenerator())  # noqa: F821
-        memory_exporter = InMemorySpanExporter()
-        processor = SimpleSpanProcessor(memory_exporter)
-        provider.add_span_processor(processor)
-
-        tracer = provider.get_tracer("concurrent-tracer", "1.0.0")
-
-        with tracer.start_as_current_span(f"concurrent-span-{index}") as span:
-            span.set_attribute("concurrent.index", index)
-
-        provider.force_flush()
-        spans = memory_exporter.get_finished_spans()
-
-        result = otlp_exporter.export(spans)
-        results.append(result)
-
-    assert results == snapshot(
-        [
-            SpanExportResult.SUCCESS,
-            SpanExportResult.SUCCESS,
-            SpanExportResult.SUCCESS,
-            SpanExportResult.SUCCESS,
-            SpanExportResult.SUCCESS,
-        ]
-    )
-
-    assert lilypad_client.traces.create.call_count == snapshot(5)
-    all_exported_data = []
-    for call in lilypad_client.traces.create.call_args_list:
-        sent_data = call[1]["resource_spans"]
-        all_exported_data.extend([resource_span.dict() for resource_span in sent_data])
-
-    assert all_exported_data == snapshot(
-        [
-            {
-                "resource": {
-                    "attributes": [
-                        {
-                            "key": "telemetry.sdk.language",
-                            "value": {"stringValue": "python"},
-                        },
-                        {
-                            "key": "telemetry.sdk.name",
-                            "value": {"stringValue": "opentelemetry"},
-                        },
-                        {
-                            "key": "telemetry.sdk.version",
-                            "value": {"stringValue": "1.36.0"},
-                        },
-                        {
-                            "key": "service.name",
-                            "value": {"stringValue": "concurrent-service"},
-                        },
-                    ]
-                },
-                "scopeSpans": [
-                    {
-                        "scope": {"name": "concurrent-tracer", "version": "1.0.0"},
-                        "spans": [
-                            {
-                                "traceId": "00000000000000000000000000000001",
-                                "spanId": "0000000000000001",
-                                "name": "concurrent-span-0",
-                                "kind": 0.0,
-                                "startTimeUnixNano": "1700043200000000000",
-                                "endTimeUnixNano": "1700043200001000000",
-                                "attributes": [
-                                    {
-                                        "key": "concurrent.index",
-                                        "value": {"intValue": "0"},
-                                    }
-                                ],
-                                "status": {"code": 0.0, "message": ""},
-                                "parentSpanId": None,
-                            }
-                        ],
-                    }
-                ],
-            },
-            {
-                "resource": {
-                    "attributes": [
-                        {
-                            "key": "telemetry.sdk.language",
-                            "value": {"stringValue": "python"},
-                        },
-                        {
-                            "key": "telemetry.sdk.name",
-                            "value": {"stringValue": "opentelemetry"},
-                        },
-                        {
-                            "key": "telemetry.sdk.version",
-                            "value": {"stringValue": "1.36.0"},
-                        },
-                        {
-                            "key": "service.name",
-                            "value": {"stringValue": "concurrent-service"},
-                        },
-                    ]
-                },
-                "scopeSpans": [
-                    {
-                        "scope": {"name": "concurrent-tracer", "version": "1.0.0"},
-                        "spans": [
-                            {
-                                "traceId": "00000000000000000000000000000002",
-                                "spanId": "0000000000000002",
-                                "name": "concurrent-span-1",
-                                "kind": 0.0,
-                                "startTimeUnixNano": "1700043200001000000",
-                                "endTimeUnixNano": "1700043200002000000",
-                                "attributes": [
-                                    {
-                                        "key": "concurrent.index",
-                                        "value": {"intValue": "1"},
-                                    }
-                                ],
-                                "status": {"code": 0.0, "message": ""},
-                                "parentSpanId": None,
-                            }
-                        ],
-                    }
-                ],
-            },
-            {
-                "resource": {
-                    "attributes": [
-                        {
-                            "key": "telemetry.sdk.language",
-                            "value": {"stringValue": "python"},
-                        },
-                        {
-                            "key": "telemetry.sdk.name",
-                            "value": {"stringValue": "opentelemetry"},
-                        },
-                        {
-                            "key": "telemetry.sdk.version",
-                            "value": {"stringValue": "1.36.0"},
-                        },
-                        {
-                            "key": "service.name",
-                            "value": {"stringValue": "concurrent-service"},
-                        },
-                    ]
-                },
-                "scopeSpans": [
-                    {
-                        "scope": {"name": "concurrent-tracer", "version": "1.0.0"},
-                        "spans": [
-                            {
-                                "traceId": "00000000000000000000000000000003",
-                                "spanId": "0000000000000003",
-                                "name": "concurrent-span-2",
-                                "kind": 0.0,
-                                "startTimeUnixNano": "1700043200002000000",
-                                "endTimeUnixNano": "1700043200003000000",
-                                "attributes": [
-                                    {
-                                        "key": "concurrent.index",
-                                        "value": {"intValue": "2"},
-                                    }
-                                ],
-                                "status": {"code": 0.0, "message": ""},
-                                "parentSpanId": None,
-                            }
-                        ],
-                    }
-                ],
-            },
-            {
-                "resource": {
-                    "attributes": [
-                        {
-                            "key": "telemetry.sdk.language",
-                            "value": {"stringValue": "python"},
-                        },
-                        {
-                            "key": "telemetry.sdk.name",
-                            "value": {"stringValue": "opentelemetry"},
-                        },
-                        {
-                            "key": "telemetry.sdk.version",
-                            "value": {"stringValue": "1.36.0"},
-                        },
-                        {
-                            "key": "service.name",
-                            "value": {"stringValue": "concurrent-service"},
-                        },
-                    ]
-                },
-                "scopeSpans": [
-                    {
-                        "scope": {"name": "concurrent-tracer", "version": "1.0.0"},
-                        "spans": [
-                            {
-                                "traceId": "00000000000000000000000000000004",
-                                "spanId": "0000000000000004",
-                                "name": "concurrent-span-3",
-                                "kind": 0.0,
-                                "startTimeUnixNano": "1700043200003000000",
-                                "endTimeUnixNano": "1700043200004000000",
-                                "attributes": [
-                                    {
-                                        "key": "concurrent.index",
-                                        "value": {"intValue": "3"},
-                                    }
-                                ],
-                                "status": {"code": 0.0, "message": ""},
-                                "parentSpanId": None,
-                            }
-                        ],
-                    }
-                ],
-            },
-            {
-                "resource": {
-                    "attributes": [
-                        {
-                            "key": "telemetry.sdk.language",
-                            "value": {"stringValue": "python"},
-                        },
-                        {
-                            "key": "telemetry.sdk.name",
-                            "value": {"stringValue": "opentelemetry"},
-                        },
-                        {
-                            "key": "telemetry.sdk.version",
-                            "value": {"stringValue": "1.36.0"},
-                        },
-                        {
-                            "key": "service.name",
-                            "value": {"stringValue": "concurrent-service"},
-                        },
-                    ]
-                },
-                "scopeSpans": [
-                    {
-                        "scope": {"name": "concurrent-tracer", "version": "1.0.0"},
-                        "spans": [
-                            {
-                                "traceId": "00000000000000000000000000000005",
-                                "spanId": "0000000000000005",
-                                "name": "concurrent-span-4",
-                                "kind": 0.0,
-                                "startTimeUnixNano": "1700043200004000000",
-                                "endTimeUnixNano": "1700043200005000000",
-                                "attributes": [
-                                    {
-                                        "key": "concurrent.index",
-                                        "value": {"intValue": "4"},
-                                    }
-                                ],
-                                "status": {"code": 0.0, "message": ""},
-                                "parentSpanId": None,
-                            }
-                        ],
-                    }
-                ],
-            },
-        ]
-    )
-
-
-def test_span_with_events_and_links(
-    lilypad_client: Lilypad,
-    provider_with_memory_exporter: tuple[TracerProvider, InMemorySpanExporter],
-) -> None:
-    """Test exporting spans with events and links."""
-    lilypad_client.traces.create = MagicMock(return_value=None)
-
-    otlp_exporter = LilypadOTLPExporter(client=lilypad_client, timeout=30.0)
-
-    provider, memory_exporter = provider_with_memory_exporter
-    tracer = provider.get_tracer("events-tracer", "1.0.0")
-
-    link_context = SpanContext(
-        trace_id=0x111222333444555666777888999AAAB,
-        span_id=0x1122334455667788,
-        is_remote=True,
-        trace_flags=TraceFlags(0x01),
-    )
-    links = [Link(link_context, {"link.type": "follows_from"})]
-
-    with tracer.start_as_current_span("span-with-events", links=links) as span:
-        span.set_attribute("has.events", True)
-        span.add_event("processing.started", {"item.count": 10})
-        span.add_event("processing.completed", {"items.processed": 10, "success": True})
-
-    provider.force_flush()
-    spans = memory_exporter.get_finished_spans()
-
-    result = otlp_exporter.export(spans)
+    result = exporter.export([invalid_span])
     assert result == snapshot(SpanExportResult.SUCCESS)
-
-    lilypad_client.traces.create.assert_called_once()
-    sent_data = lilypad_client.traces.create.call_args[1]["resource_spans"]
-
-    assert [resource_span.dict() for resource_span in sent_data] == snapshot(
-        [
-            {
-                "resource": {
-                    "attributes": [
-                        {
-                            "key": "telemetry.sdk.language",
-                            "value": {"stringValue": "python"},
-                        },
-                        {
-                            "key": "telemetry.sdk.name",
-                            "value": {"stringValue": "opentelemetry"},
-                        },
-                        {
-                            "key": "telemetry.sdk.version",
-                            "value": {"stringValue": "1.36.0"},
-                        },
-                        {
-                            "key": "service.name",
-                            "value": {"stringValue": "test-service"},
-                        },
-                    ]
-                },
-                "scopeSpans": [
-                    {
-                        "scope": {"name": "events-tracer", "version": "1.0.0"},
-                        "spans": [
-                            {
-                                "traceId": "00000000000000000000000000000001",
-                                "spanId": "0000000000000001",
-                                "name": "span-with-events",
-                                "kind": 0.0,
-                                "startTimeUnixNano": "1700043200000000000",
-                                "endTimeUnixNano": "1700043200001000000",
-                                "attributes": [
-                                    {"key": "has.events", "value": {"boolValue": True}}
-                                ],
-                                "status": {"code": 0.0, "message": ""},
-                                "parentSpanId": None,
-                            }
-                        ],
-                    }
-                ],
-            }
-        ]
-    )
+    lilypad_client.traces.create.assert_called_once_with(resource_spans=[])

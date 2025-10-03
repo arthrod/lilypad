@@ -52,7 +52,7 @@ class Lilypad(_BaseLilypad):
             settings = get_settings()
             self.api_key = api_key or settings.api_key
             if not self.api_key:
-                raise ValueError("API key is required")
+                raise ValueError("`Lilypad` client requires `api_key`.")
 
             self.base_url = base_url or settings.base_url
 
@@ -80,6 +80,13 @@ class Lilypad(_BaseLilypad):
             logger.error("Failed to initialize Lilypad client: %s", e)
             raise RuntimeError(f"Client initialization failed: {e}") from e
 
+    def close(self) -> None:
+        """Close the underlying synchronous HTTP client."""
+        wrapper_client = getattr(self._client_wrapper, "httpx_client", None)
+        underlying_httpx_client = getattr(wrapper_client, "httpx_client", None)
+        if underlying_httpx_client is not None:
+            underlying_httpx_client.close()
+
 
 class AsyncLilypad(_BaseAsyncLilypad):
     """Enhanced async Lilypad client with error handling.
@@ -103,7 +110,7 @@ class AsyncLilypad(_BaseAsyncLilypad):
             settings = get_settings()
             self.api_key = api_key or settings.api_key
             if not self.api_key:
-                raise ValueError("API key is required")
+                raise ValueError("`AsyncLilypad` client requires `api_key`.")
 
             self.base_url = base_url or settings.base_url
 
@@ -131,11 +138,19 @@ class AsyncLilypad(_BaseAsyncLilypad):
             logger.error("Failed to initialize AsyncLilypad client: %s", e)
             raise RuntimeError(f"Async client initialization failed: {e}") from e
 
+    async def aclose(self) -> None:
+        """Close the underlying asynchronous HTTP client."""
+        wrapper_client = getattr(self._client_wrapper, "httpx_client", None)
+        underlying_httpx_client = getattr(wrapper_client, "httpx_client", None)
+        if underlying_httpx_client is not None:
+            await underlying_httpx_client.aclose()
+
 
 @lru_cache(maxsize=256)
-def _sync_singleton(api_key: str, base_url: str | None) -> Lilypad:
+def _sync_singleton(api_key: str | None, base_url: str | None) -> Lilypad:
     """Return the process-wide synchronous client, creating one if none yet exists"""
     try:
+        logger.debug("Creating sync client with api_key=*****, base_url=%s", base_url)
         return Lilypad(api_key=api_key, base_url=base_url)
     except Exception as e:
         logger.error("Failed to create singleton Lilypad client: %s", e)
@@ -156,24 +171,20 @@ def get_sync_client(
         Cached Lilypad client instance
     """
     settings = get_settings()
-    api_key = api_key or settings.api_key
-    if api_key is None:
-        raise RuntimeError(
-            "Lilypad API key not provided and LILYPAD_API_KEY is not set."
-        )
 
-    base_url = base_url or settings.base_url
-    logger.debug("Creating sync client with api_key=*****, base_url=%s", base_url)
-
-    return _sync_singleton(api_key, base_url)
+    return _sync_singleton(
+        api_key or settings.api_key,
+        base_url or settings.base_url,
+    )
 
 
 @lru_cache(maxsize=256)
 def _async_singleton(
-    api_key: str, loop_id_for_cache: int, base_url: str | None = None
+    _loop_id_for_cache: int, api_key: str | None, base_url: str | None
 ) -> AsyncLilypad:
     """Return the loop-specific asynchronous client, creating one if none yet exists"""
     try:
+        logger.debug("Creating async client with api_key=*****, base_url=%s", base_url)
         loop = asyncio.get_running_loop()
         client = AsyncLilypad(api_key=api_key, base_url=base_url)
         weakref.finalize(loop, _async_singleton.cache_clear)
@@ -204,16 +215,12 @@ def get_async_client(
         ) from exc
 
     settings = get_settings()
-    api_key = api_key or settings.api_key
-    if api_key is None:
-        raise RuntimeError(
-            "Lilypad API key not provided and LILYPAD_API_KEY is not set."
-        )
 
-    base_url = base_url or settings.base_url
-    logger.debug("Creating async client with api_key=*****, base_url=%s", base_url)
-
-    return _async_singleton(api_key, id(loop), base_url)
+    return _async_singleton(
+        id(loop),
+        api_key or settings.api_key,
+        base_url or settings.base_url,
+    )
 
 
 def create_export_client(
