@@ -4,6 +4,7 @@ from contextlib import suppress
 
 from ._internal.client import AsyncLilypad, Lilypad
 from ._internal.configuration import CryptoIdGenerator, configure
+from ._internal.context import propagated_context
 from ._internal.errors import (
     ClosureComputationError,
     ConfigurationError,
@@ -12,6 +13,10 @@ from ._internal.errors import (
     RemoteExecutionError,
     SpanNotFoundError,
     VersionResolutionError,
+)
+from ._internal.otel.http import (
+    instrument_httpx,
+    uninstrument_httpx,
 )
 from ._internal.settings import settings
 from ._internal.spans import Span, span
@@ -23,6 +28,18 @@ with suppress(ImportError):
 
 with suppress(ImportError):
     from ._internal.otel import instrument_anthropic
+
+with suppress(ImportError):
+    from ._internal.otel.http import instrument_requests
+    from ._internal.otel.http import uninstrument_requests
+
+with suppress(ImportError):
+    from ._internal.otel.http import instrument_aiohttp
+    from ._internal.otel.http import uninstrument_aiohttp
+
+with suppress(ImportError):
+    from ._internal.otel.http import instrument_urllib3
+    from ._internal.otel.http import uninstrument_urllib3
 
 __all__ = [
     "AsyncLilypad",
@@ -37,10 +54,19 @@ __all__ = [
     "SpanNotFoundError",
     "VersionResolutionError",
     "configure",
+    "instrument_aiohttp",
     "instrument_anthropic",
+    "instrument_httpx",
     "instrument_openai",
+    "instrument_requests",
+    "instrument_urllib3",
+    "propagated_context",
     "settings",
     "span",
     "trace",
+    "uninstrument_aiohttp",
+    "uninstrument_httpx",
+    "uninstrument_requests",
+    "uninstrument_urllib3",
     "version",
 ]

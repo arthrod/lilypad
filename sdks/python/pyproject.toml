@@ -24,6 +24,8 @@ dependencies = [
     "libcst>=1.0.0",
     "opentelemetry-api>=1.36.0",
     "opentelemetry-instrumentation>=0.57b0",
+    "opentelemetry-propagator-b3>=1.36.0",
+    "opentelemetry-propagator-jaeger>=1.36.0",
     "opentelemetry-sdk>=1.36.0",
     "orjson>=3.10.0",
     "packaging>=20.0",
@@ -41,15 +43,18 @@ anthropic = ["anthropic>=0.63.0"]
 [dependency-groups]
 dev = ["pyright>=1.1.403", "pre-commit>=3.5.0"]
 test = [
+    "aiohttp>=3.11.11",
+    "inline-snapshot>=0.23.0",
     "openai>=1.98.0",
     "pytest>=8.0.0",
     "pytest-asyncio>=0.23.0",
     "pytest-cov>=4.1.0",
-    "vcrpy>=7.0.0",
+    "pytest-httpserver>=1.0.0",
     "pytest-vcr>=1.0.2",
-    "inline-snapshot>=0.23.0",
     "python-dotenv>=1.1.1",
+    "requests>=2.32.3",
     "time-machine>=2.10.0",
+    "vcrpy>=7.0.0",
 ]
 examples = ["openai>=1.98.0", "anthropic>=0.63.0"]
 
