@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
-import re
 from collections.abc import Iterator, Mapping
+
+from ..conftest import (
+    TRACEPARENT_PATTERN,
+    TRACEPARENT_REGEX,
+    USER_AGENT_PATTERNS,
+)
 
 
 class MockDictHeaders(Mapping[str, str]):
@@ -25,17 +30,10 @@ class MockDictHeaders(Mapping[str, str]):
 def normalize_headers(headers: dict[str, str]) -> dict[str, str]:
     """Normalize headers for snapshot comparison by replacing dynamic values."""
     normalized = {}
-    traceparent_pattern = re.compile(r"^00-[0-9a-f]{32}-[0-9a-f]{16}-01$")
-    user_agent_patterns = [
-        (re.compile(r"^python-requests/[\d.]+$"), "<user-agent-requests>"),
-        (re.compile(r"^python-urllib3/[\d.]+$"), "<user-agent-urllib3>"),
-        (re.compile(r"^python-httpx/[\d.]+$"), "<user-agent-httpx>"),
-        (re.compile(r"^Python/[\d.]+ aiohttp/[\d.]+$"), "<user-agent-aiohttp>"),
-    ]
 
     for key, value in headers.items():
         if key.lower() == "traceparent":
-            if traceparent_pattern.match(value):
+            if TRACEPARENT_PATTERN.match(value):
                 normalized[key] = "<traceparent>"
             else:
                 normalized[key] = f"<invalid: {value}>"
@@ -43,7 +41,7 @@ def normalize_headers(headers: dict[str, str]) -> dict[str, str]:
             normalized[key] = f"<{key.lower()}>"
         elif key.lower() == "user-agent":
             matched = False
-            for pattern, replacement in user_agent_patterns:
+            for pattern, replacement in USER_AGENT_PATTERNS:
                 if pattern.match(value):
                     normalized[key] = replacement
                     matched = True
@@ -54,14 +52,6 @@ def normalize_headers(headers: dict[str, str]) -> dict[str, str]:
             normalized[key] = value
 
     return normalized
-
-
-TRACEPARENT_REGEX = re.compile(
-    r"^(?P<version>[0-9a-f]{2})-"
-    r"(?P<trace_id>[0-9a-f]{32})-"
-    r"(?P<span_id>[0-9a-f]{16})-"
-    r"(?P<trace_flags>[0-9a-f]{2})$"
-)
 
 
 def trace_id_from_traceparent(traceparent: str) -> int:

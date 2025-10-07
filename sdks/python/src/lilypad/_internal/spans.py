@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
-from contextvars import Token
 import logging
+from contextvars import Token
 from typing import TYPE_CHECKING, Any
 
 from opentelemetry import context as otel_context
 from opentelemetry import trace as otel_trace
-from opentelemetry.trace import Status, StatusCode, SpanContext
+from opentelemetry.trace import SpanContext, Status, StatusCode
+from opentelemetry.util.types import AttributeValue
 
 from lilypad._internal.otel.exporters.utils import format_span_id, format_trace_id
+from lilypad._internal.session import current_session
 from lilypad._internal.utils import json_dumps
-from opentelemetry.util.types import AttributeValue
 
 if TYPE_CHECKING:
     from opentelemetry.context import Context
@@ -61,6 +62,15 @@ class Span:
         else:
             self._is_noop = False
             self._span.set_attribute("lilypad.type", "trace")
+
+            session_ctx = current_session()
+            if session_ctx is not None and session_ctx.id is not None:
+                self._span.set_attribute("lilypad.session.id", session_ctx.id)
+                if session_ctx.attributes is not None:
+                    self._span.set_attribute(
+                        "lilypad.session.attributes", json_dumps(session_ctx.attributes)
+                    )
+
             self._token = otel_context.attach(
                 otel_trace.set_span_in_context(self._span)
             )

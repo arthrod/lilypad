@@ -27,8 +27,15 @@ from lilypad._internal.otel.propagation import (
     reset_propagator,
     PropagatorFormat,
 )
+from lilypad._internal.session import SESSION_HEADER_NAME, extract_session_id, session
 
-from .conftest import PROPAGATOR_FORMATS
+from .conftest import (
+    PROPAGATOR_FORMATS,
+    TRACEPARENT_PATTERN,
+    VALID_TRACEPARENT,
+    VALID_TRACE_ID,
+    VALID_SPAN_ID,
+)
 
 PROPAGATOR_FORMAT_CONFIGS = [
     (None, {"traceparent"}),
@@ -192,11 +199,11 @@ def test_propagator_respects_set_global_guard() -> None:
     ("carrier", "expected"),
     [
         pytest.param(
-            {"traceparent": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"},
+            {"traceparent": VALID_TRACEPARENT},
             {
                 "is_valid": True,
-                "trace_id": int("0af7651916cd43dd8448eb211c80319c", 16),
-                "span_id": int("b7ad6b7169203331", 16),
+                "trace_id": VALID_TRACE_ID,
+                "span_id": VALID_SPAN_ID,
             },
             id="valid_headers",
         ),
@@ -277,7 +284,7 @@ def test_propagator_injects_context_into_carrier(
         context_propagator.inject_context(carrier, context=current_context)
 
         assert set(carrier.keys()) == snapshot({"traceparent"})
-        assert carrier["traceparent"].startswith("00-")
+        assert TRACEPARENT_PATTERN.match(carrier["traceparent"])
 
 
 @pytest.mark.parametrize(
@@ -342,7 +349,6 @@ def test_propagator_handles_injection_errors(
 
 def test_get_propagator_singleton() -> None:
     """Return the same ContextPropagator instance on multiple calls."""
-
     first_call = get_propagator()
     second_call = get_propagator()
 
@@ -376,8 +382,8 @@ def test_extract_context_convenience_function(
     span_context = extracted_span.get_span_context()
 
     assert span_context.is_valid
-    assert span_context.trace_id == int("0af7651916cd43dd8448eb211c80319c", 16)
-    assert span_context.span_id == int("b7ad6b7169203331", 16)
+    assert span_context.trace_id == VALID_TRACE_ID
+    assert span_context.span_id == VALID_SPAN_ID
 
 
 def test_inject_context_convenience_function(
@@ -393,6 +399,28 @@ def test_inject_context_convenience_function(
         inject_context(carrier, context=current_context)
 
         assert set(carrier.keys()) == snapshot({"traceparent"})
+
+
+def test_inject_extract_session_roundtrip(
+    tracer_provider: TracerProvider,
+) -> None:
+    """Inject and extract session ID through carrier headers."""
+
+    tracer = tracer_provider.get_tracer(__name__)
+
+    with (
+        session(id="test-session-123"),
+        tracer.start_as_current_span("test-span") as span,
+    ):
+        current_context = trace.set_span_in_context(span)
+        carrier: dict[str, str] = {}
+        inject_context(carrier, context=current_context)
+
+        assert set(carrier.keys()) == snapshot({"traceparent", SESSION_HEADER_NAME})
+        assert carrier[SESSION_HEADER_NAME] == snapshot("test-session-123")
+
+        extracted_session_id = extract_session_id(carrier)
+        assert extracted_session_id == snapshot("test-session-123")
 
 
 @pytest.mark.parametrize(

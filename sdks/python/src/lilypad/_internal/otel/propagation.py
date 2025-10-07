@@ -12,9 +12,11 @@ from opentelemetry.context import Context
 from opentelemetry.propagators.b3 import B3MultiFormat, B3SingleFormat
 from opentelemetry.propagators.composite import CompositePropagator
 from opentelemetry.propagators.jaeger import JaegerPropagator
-from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 from opentelemetry.propagators.textmap import TextMapPropagator
+from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
+
 from ..errors import ConfigurationError
+from ..session import SESSION_HEADER_NAME, current_session
 
 logger = logging.getLogger(__name__)
 
@@ -108,6 +110,9 @@ class ContextPropagator:
     ) -> None:
         """Inject current OTEL context into carrier headers.
 
+        This method also injects session context if one is active, adding the
+        SESSION_HEADER_NAME header to the carrier.
+
         Args:
             carrier: Mutable mapping (e.g., HTTP headers dict) to inject context into.
             context: Optional specific context to inject. If None, uses current context.
@@ -119,6 +124,10 @@ class ContextPropagator:
             logger.debug(
                 f"Failed to inject context into carrier: {type(exception).__name__}: {exception}"
             )
+
+        session_ctx = current_session()
+        if session_ctx is not None and session_ctx.id is not None:
+            carrier[SESSION_HEADER_NAME] = session_ctx.id
 
 
 def get_propagator() -> ContextPropagator:
@@ -163,6 +172,9 @@ def inject_context(
     context: Context | None = None,
 ) -> None:
     """Inject current OTEL context into carrier headers using the global propagator.
+
+    This function also injects session context if one is active, adding the
+    SESSION_HEADER_NAME header to the carrier.
 
     Args:
         carrier: Mutable mapping (e.g., HTTP headers dict) to inject context into.

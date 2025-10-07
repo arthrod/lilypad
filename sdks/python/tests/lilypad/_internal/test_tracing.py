@@ -226,3 +226,74 @@ def test_trace_missing_and_dynamic_type_hints(
             "events": [],
         }
     )
+
+
+def test_trace_with_session(span_exporter: InMemorySpanExporter) -> None:
+    """Test that @trace decorator records session ID from active session."""
+
+    @lilypad.trace
+    def process(x: int) -> int:
+        return x * 2
+
+    with lilypad.session(id="trace-session-123"):
+        result = process(5)
+
+    assert result == 10
+
+    spans = span_exporter.get_finished_spans()
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+    assert span_data == snapshot(
+        {
+            "name": "process",
+            "attributes": {
+                "lilypad.type": "trace",
+                "lilypad.fn.qualname": "process",
+                "lilypad.fn.module": "tests.lilypad._internal.test_tracing",
+                "lilypad.fn.is_async": False,
+                "lilypad.trace.arg_types": '{"x":"int"}',
+                "lilypad.trace.arg_values": '{"x":5}',
+                "lilypad.trace.output": 10,
+                "lilypad.session.id": "trace-session-123",
+            },
+            "status": {"status_code": "UNSET", "description": None},
+            "events": [],
+        }
+    )
+
+
+@pytest.mark.asyncio
+async def test_async_trace_with_session(span_exporter: InMemorySpanExporter) -> None:
+    """Test that async @trace decorator records session ID from active session."""
+
+    @lilypad.trace
+    async def process(x: int) -> int:
+        return x * 3
+
+    with lilypad.session(id="async-trace-session-456"):
+        result = await process(7)
+
+    assert result == 21
+
+    spans = span_exporter.get_finished_spans()
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+    assert span_data == snapshot(
+        {
+            "name": "process",
+            "attributes": {
+                "lilypad.type": "trace",
+                "lilypad.fn.qualname": "process",
+                "lilypad.fn.module": "tests.lilypad._internal.test_tracing",
+                "lilypad.fn.is_async": True,
+                "lilypad.trace.arg_types": '{"x":"int"}',
+                "lilypad.trace.arg_values": '{"x":7}',
+                "lilypad.trace.output": 21,
+                "lilypad.session.id": "async-trace-session-456",
+            },
+            "status": {"status_code": "UNSET", "description": None},
+            "events": [],
+        }
+    )
