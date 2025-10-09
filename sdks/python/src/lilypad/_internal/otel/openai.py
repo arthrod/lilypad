@@ -1,16 +1,19 @@
 """The `OpenAIInstrumentor` implementation for instrumenting OpenAI clients."""
 
-from typing import Iterable, Literal, TypeAlias, cast
+import json
+from typing import Iterable, Literal, TypeAlias, TypeVar, cast
 from typing_extensions import Required
 
 from openai import AsyncAzureOpenAI, AsyncOpenAI, AzureOpenAI, OpenAI
+from openai._types import NOT_GIVEN, NotGiven
 from openai.types import ChatModel
 from openai.types.chat import (
     ChatCompletion,
-    ChatCompletionAssistantMessageParam,
     ChatCompletionAudioParam,
     ChatCompletionChunk,
-    ChatCompletionMessage,
+    ChatCompletionContentPartParam,
+    ChatCompletionContentPartRefusalParam,
+    ChatCompletionContentPartTextParam,
     ChatCompletionMessageParam,
     ChatCompletionMessageToolCall,
     ChatCompletionMessageToolCallParam,
@@ -27,27 +30,49 @@ from openai.types.chat.completion_create_params import (
     WebSearchOptions,
 )
 from openai.types.shared_params import Metadata, ReasoningEffort
-from opentelemetry.semconv._incubating.attributes import gen_ai_attributes
 
 from . import _utils
 from .base_instrumentor import BaseInstrumentor
 from .types import (
-    AssistantMessageEvent,
     BaseKwargs,
     ChoiceDelta,
-    ChoiceEvent,
     GenAIRequestAttributes,
     GenAIResponseAttributes,
-    Message,
-    MessageEvent,
-    SystemMessageEvent,
-    ToolMessageEvent,
-    UserMessageEvent,
+    InputMessage,
+    InputMessagePart,
+    InputOtherPart,
+    InputTextPart,
+    OutputMessage,
+    OutputMessagePart,
+    OutputOtherPart,
+    OutputTextPart,
+    SystemInstruction,
+    ToolCallPart,
+    ToolCallResponsePart,
 )
 
-_OPENAI_SYSTEM = gen_ai_attributes.GenAiSystemValues.OPENAI.value
-
 OpenAIClient: TypeAlias = OpenAI | AsyncOpenAI | AsyncAzureOpenAI | AzureOpenAI
+
+T = TypeVar("T")
+
+
+# @overload
+# def _filter_not_given(value: NotGiven) -> None: ...
+
+
+# @overload
+# def _filter_not_given(value: None) -> None: ...
+
+
+# @overload
+# def _filter_not_given(value: T) -> T: ...
+
+
+def _filter_not_given(value: T | NotGiven | None) -> T | None:
+    """Returns None if value is NOT_GIVEN, otherwise returns the value unchanged."""
+    if value is NOT_GIVEN:
+        return None
+    return cast(T | None, value)
 
 
 class _OpenAIKwargs(BaseKwargs, total=False):
@@ -58,61 +83,175 @@ class _OpenAIKwargs(BaseKwargs, total=False):
     model: Required[ChatModel | str]
 
     # NOT REQUIRED
-    audio: ChatCompletionAudioParam | None
-    frequency_penalty: float | None
-    function_call: FunctionCall | None
-    functions: Iterable[Function] | None
-    logit_bias: dict[str, int] | None
+    audio: ChatCompletionAudioParam | NotGiven | None
+    frequency_penalty: float | NotGiven | None
+    function_call: FunctionCall | NotGiven | None
+    functions: Iterable[Function] | NotGiven | None
+    logit_bias: dict[str, int] | NotGiven | None
     logprobs: bool | None
-    max_completion_tokens: int | None
-    max_tokens: int | None
-    metadata: Metadata | None
-    modalities: list[Literal["text", "audio"]] | None
-    n: int | None
-    parallel_tool_calls: bool | None
-    prediction: ChatCompletionPredictionContentParam | None
-    presence_penalty: float | None
-    prompt_cache_key: str | None
-    reasoning_effort: ReasoningEffort | None
-    response_format: ResponseFormat | None
-    safety_identifier: str | None
-    seed: int | None
-    service_tier: Literal["auto", "default", "flex", "scale", "priority"] | None
-    stop: str | list[str] | None
-    store: bool | None
-    stream: bool | None
-    stream_options: ChatCompletionStreamOptionsParam | None
-    temperature: float | None
-    tool_choice: ChatCompletionToolChoiceOptionParam | None
-    tools: Iterable[ChatCompletionToolParam] | None
-    top_logprobs: int | None
-    top_p: float | None
-    user: str | None
-    web_search_options: WebSearchOptions | None
+    max_completion_tokens: int | NotGiven | None
+    max_tokens: int | NotGiven | None
+    metadata: Metadata | NotGiven | None
+    modalities: list[Literal["text", "audio"]] | NotGiven | None
+    n: int | NotGiven | None
+    parallel_tool_calls: bool | NotGiven | None
+    prediction: ChatCompletionPredictionContentParam | NotGiven | None
+    presence_penalty: float | NotGiven | None
+    prompt_cache_key: str | NotGiven | None
+    reasoning_effort: ReasoningEffort | NotGiven | None
+    response_format: ResponseFormat | NotGiven | None
+    safety_identifier: str | NotGiven | None
+    seed: int | NotGiven | None
+    service_tier: (
+        Literal["auto", "default", "flex", "scale", "priority"] | NotGiven | None
+    )
+    stop: str | list[str] | NotGiven | None
+    store: bool | NotGiven | None
+    stream: bool | NotGiven | None
+    stream_options: ChatCompletionStreamOptionsParam | NotGiven | None
+    temperature: float | NotGiven | None
+    tool_choice: ChatCompletionToolChoiceOptionParam | NotGiven | None
+    tools: Iterable[ChatCompletionToolParam] | NotGiven | None
+    top_logprobs: int | NotGiven | None
+    top_p: float | NotGiven | None
+    user: str | NotGiven | None
+    web_search_options: WebSearchOptions | NotGiven | None
 
 
-def _get_tool_call_params(
-    message: ChatCompletionMessage | ChatCompletionAssistantMessageParam,
-) -> list[ChatCompletionMessageToolCallParam]:
-    """Returns tool calls extracted from a message object or dictionary."""
-    if isinstance(message, dict):
-        tool_calls = message.get("tool_calls")
-    else:
-        tool_calls = message.tool_calls
+def _process_system_message_content(
+    content: str | Iterable[ChatCompletionContentPartTextParam],
+) -> list[SystemInstruction]:
+    """Returns system instructions from OpenAI system message content."""
+    if isinstance(content, str):
+        return [SystemInstruction(type="text", content=content)]
 
     return [
-        ChatCompletionMessageToolCallParam(
-            id=tool_call.id,
-            type=tool_call.type,
-            function={
-                "name": tool_call.function.name,
-                "arguments": tool_call.function.arguments,
-            },
-        )
-        if isinstance(tool_call, ChatCompletionMessageToolCall)
-        else tool_call
-        for tool_call in tool_calls or []
+        SystemInstruction(type="text", content=part.get("text", ""))
+        for part in content
+        if isinstance(part, dict) and part.get("type") == "text"
     ]
+
+
+def _process_text_content(
+    content: str
+    | Iterable[ChatCompletionContentPartParam | ChatCompletionContentPartRefusalParam],
+) -> list[InputMessagePart]:
+    """Returns the list of input message parts processed from content."""
+    if isinstance(content, str):
+        return [InputTextPart(type="text", content=content)]
+
+    return [
+        InputTextPart(
+            type="text",
+            content=part.get("text", ""),
+        )
+        if part_type == "text"
+        else InputOtherPart(type=part_type, data=part)
+        for part in content
+        if (part_type := part.get("type"))
+    ]
+
+
+def _parse_tool_call_arguments(arguments: str) -> dict | str:
+    """Returns parsed JSON arguments or the original string if parsing fails."""
+    try:
+        return json.loads(arguments)
+    except (json.JSONDecodeError, TypeError):
+        return arguments
+
+
+def _process_tool_calls(
+    tool_calls: Iterable[
+        ChatCompletionMessageToolCallParam | ChatCompletionMessageToolCall
+    ],
+) -> list[ToolCallPart]:
+    """Returns tool call parts from OpenAI tool calls."""
+    parts: list[ToolCallPart] = []
+
+    for tool_call in tool_calls:
+        if isinstance(tool_call, dict):
+            parts.append(
+                ToolCallPart(
+                    type="tool_call",
+                    id=tool_call["id"],
+                    name=tool_call["function"]["name"],
+                    arguments=_parse_tool_call_arguments(
+                        tool_call["function"]["arguments"]
+                    ),
+                )
+            )
+        else:
+            parts.append(
+                ToolCallPart(
+                    type="tool_call",
+                    id=tool_call.id,
+                    name=tool_call.function.name,
+                    arguments=_parse_tool_call_arguments(tool_call.function.arguments),
+                ),
+            )
+
+    return parts
+
+
+def _process_tool_message_content(
+    content: str | Iterable[ChatCompletionContentPartTextParam],
+    tool_call_id: str,
+) -> list[InputMessagePart]:
+    """Returns tool call response parts from OpenAI tool message content."""
+    if isinstance(content, str):
+        return [
+            ToolCallResponsePart(
+                type="tool_call_response",
+                id=tool_call_id,
+                result=content,
+            )
+        ]
+
+    return [
+        ToolCallResponsePart(
+            type="tool_call_response",
+            id=tool_call_id,
+            result=part.get("text", ""),
+        )
+        for part in content
+        if isinstance(part, dict) and part.get("type") == "text"
+    ]
+
+
+def _process_messages(
+    kwargs: _OpenAIKwargs,
+) -> tuple[list[SystemInstruction], list[InputMessage]]:
+    """Returns system instructions and input messages in OpenTelemetry format."""
+    system_instructions: list[SystemInstruction] = []
+    input_messages: list[InputMessage] = []
+
+    for message in kwargs.get("messages", []):
+        match message["role"]:
+            case "system":
+                system_instructions.extend(
+                    _process_system_message_content(message["content"])
+                )
+
+            case "user":
+                parts = _process_text_content(message["content"])
+                input_messages.append(InputMessage(role="user", parts=parts))
+
+            case "assistant":
+                parts: list[InputMessagePart] = []
+                if content := message.get("content"):
+                    parts.extend(_process_text_content(content))
+                if tool_calls := message.get("tool_calls"):
+                    parts.extend(_process_tool_calls(tool_calls))
+                input_messages.append(InputMessage(role="assistant", parts=parts))
+
+            case "tool":
+                content = message["content"]
+                parts = _process_tool_message_content(
+                    message["content"], message.get("tool_call_id", "")
+                )
+                input_messages.append(InputMessage(role="tool", parts=parts))
+
+    return system_instructions, input_messages
 
 
 class _OpenAIInstrumentor(
@@ -126,100 +265,91 @@ class _OpenAIInstrumentor(
     """OpenAI client instrumentor for telemetry and tracing."""
 
     @staticmethod
-    def _get_request_attributes(
+    def _process_request(
         kwargs: _OpenAIKwargs,
         client: OpenAIClient,
     ) -> GenAIRequestAttributes:
         """Returns request attributes extracted from OpenAI chat completion kwargs."""
-        stop_sequences = kwargs.get("stop")
+        stop_sequences = _filter_not_given(kwargs.get("stop"))
         if isinstance(stop_sequences, str):
             stop_sequences = [stop_sequences]
-        response_format = kwargs.get("response_format")
+        response_format = _filter_not_given(kwargs.get("response_format"))
         if response_format:
             response_format = (
                 response_format.get("type")
                 if isinstance(response_format, dict)
                 else response_format.__name__
             )
-        service_tier = kwargs.get("service_tier")
+        service_tier = _filter_not_given(kwargs.get("service_tier"))
         if service_tier == "auto":
             service_tier = None
+
+        system_instructions, input_messages = _process_messages(kwargs)
+
         return GenAIRequestAttributes(
-            GEN_AI_SYSTEM=_OPENAI_SYSTEM,
+            GEN_AI_PROVIDER_NAME="openai",
             SERVER_ADDRESS=client._client.base_url.host,
             SERVER_PORT=client._client.base_url.port,
             GEN_AI_REQUEST_MODEL=kwargs.get("model"),
-            GEN_AI_REQUEST_TEMPERATURE=kwargs.get("temperature"),
-            GEN_AI_REQUEST_TOP_P=kwargs.get("top_p"),
-            GEN_AI_REQUEST_MAX_TOKENS=kwargs.get("max_tokens"),
-            GEN_AI_REQUEST_PRESENCE_PENALTY=kwargs.get("presence_penalty"),
-            GEN_AI_REQUEST_FREQUENCY_PENALTY=kwargs.get("frequency_penalty"),
+            GEN_AI_REQUEST_TEMPERATURE=_filter_not_given(kwargs.get("temperature")),
+            GEN_AI_REQUEST_TOP_P=_filter_not_given(kwargs.get("top_p")),
+            GEN_AI_REQUEST_MAX_TOKENS=_filter_not_given(kwargs.get("max_tokens")),
+            GEN_AI_REQUEST_PRESENCE_PENALTY=_filter_not_given(
+                kwargs.get("presence_penalty")
+            ),
+            GEN_AI_REQUEST_FREQUENCY_PENALTY=_filter_not_given(
+                kwargs.get("frequency_penalty")
+            ),
             GEN_AI_REQUEST_STOP_SEQUENCES=stop_sequences,
             GEN_AI_OPENAI_REQUEST_RESPONSE_FORMAT=response_format,
-            GEN_AI_OPENAI_REQUEST_SEED=kwargs.get("seed"),
-            GEN_AI_OPENAI_RESPONSE_SERVICE_TIER=service_tier,
+            GEN_AI_OPENAI_REQUEST_SEED=_filter_not_given(kwargs.get("seed")),
+            GEN_AI_OPENAI_REQUEST_SERVICE_TIER=service_tier,
+            GEN_AI_SYSTEM_INSTRUCTIONS=system_instructions or None,
+            GEN_AI_INPUT_MESSAGES=input_messages or None,
         )
-
-    @staticmethod
-    def _process_messages(
-        kwargs: _OpenAIKwargs,
-    ) -> list[MessageEvent]:
-        """Returns standardized message events converted from OpenAI messages."""
-        message_events: list[MessageEvent] = []
-        for message in kwargs.get("messages", []):
-            match message["role"]:
-                case "system":
-                    message_events.append(
-                        SystemMessageEvent(
-                            system=_OPENAI_SYSTEM,
-                            content=message["content"],
-                        )
-                    )
-                case "user":
-                    message_events.append(
-                        UserMessageEvent(
-                            system=_OPENAI_SYSTEM,
-                            content=message["content"],
-                        )
-                    )
-                case "assistant":
-                    message_events.append(
-                        AssistantMessageEvent(
-                            system=_OPENAI_SYSTEM,
-                            content=message.get("content"),
-                            tool_calls=_get_tool_call_params(message) or None,
-                        )
-                    )
-                case "tool":
-                    message_events.append(
-                        ToolMessageEvent(
-                            system=_OPENAI_SYSTEM,
-                            content=message["content"],
-                            id=message["tool_call_id"],
-                        )
-                    )
-
-        return message_events
 
     @staticmethod
     def _process_response(
         response: ChatCompletion | ParsedChatCompletion,
-    ) -> tuple[list[ChoiceEvent], GenAIResponseAttributes]:
-        """Returns the choice events list and response attributes from OpenAI response."""
-        choice_events: list[ChoiceEvent] = []
+    ) -> GenAIResponseAttributes:
+        """Returns response attributes with output messages from OpenAI response."""
+        output_messages: list[OutputMessage] = []
         finish_reasons: list[str] = []
+
         for choice in response.choices:
             finish_reasons.append(choice.finish_reason)
-            choice_events.append(
-                ChoiceEvent(
-                    system=_OPENAI_SYSTEM,
-                    index=choice.index,
-                    message=cast(
-                        Message,
-                        choice.message.model_dump(include={"role", "content"}),
-                    ),
+
+            parts: list[OutputMessagePart] = []
+            content: str | list | None = choice.message.content
+            if content:
+                if isinstance(content, str):
+                    parts.append(
+                        OutputTextPart(
+                            type="text",
+                            content=content,
+                        )
+                    )
+                elif isinstance(content, list):
+                    parts.extend(
+                        [
+                            OutputTextPart(
+                                type="text",
+                                content=part.get("text"),
+                            )
+                            if (part_type := part.get("type")) == "text"
+                            else OutputOtherPart(type=part_type, data=part)
+                            for part in content
+                        ]
+                    )
+
+            if tool_calls := choice.message.tool_calls:
+                parts.extend(_process_tool_calls(tool_calls))
+
+            output_messages.append(
+                OutputMessage(
+                    role="assistant",
+                    parts=parts,
                     finish_reason=choice.finish_reason,
-                    tool_calls=_get_tool_call_params(choice.message) or None,
                 )
             )
 
@@ -227,16 +357,18 @@ class _OpenAIInstrumentor(
         if response.usage:
             input_tokens = response.usage.prompt_tokens
             output_tokens = response.usage.completion_tokens
+
         response_attributes = GenAIResponseAttributes(
             GEN_AI_RESPONSE_ID=response.id,
             GEN_AI_RESPONSE_MODEL=response.model,
             GEN_AI_RESPONSE_FINISH_REASONS=finish_reasons or None,
-            GEN_AI_OPENAI_REQUEST_SERVICE_TIER=response.service_tier,
+            GEN_AI_OPENAI_RESPONSE_SERVICE_TIER=response.service_tier,
             GEN_AI_USAGE_INPUT_TOKENS=input_tokens,
             GEN_AI_USAGE_OUTPUT_TOKENS=output_tokens,
+            GEN_AI_OUTPUT_MESSAGES=output_messages,
         )
 
-        return choice_events, response_attributes
+        return response_attributes
 
     @staticmethod
     def _process_chunk(
@@ -247,7 +379,7 @@ class _OpenAIInstrumentor(
         choice_deltas: list[ChoiceDelta] = []
         response_attributes.GEN_AI_RESPONSE_ID = chunk.id
         response_attributes.GEN_AI_RESPONSE_MODEL = chunk.model
-        response_attributes.GEN_AI_OPENAI_REQUEST_SERVICE_TIER = chunk.service_tier
+        response_attributes.GEN_AI_OPENAI_RESPONSE_SERVICE_TIER = chunk.service_tier
         if chunk.usage:
             response_attributes.GEN_AI_USAGE_INPUT_TOKENS = chunk.usage.prompt_tokens
             response_attributes.GEN_AI_USAGE_OUTPUT_TOKENS = (
@@ -260,7 +392,6 @@ class _OpenAIInstrumentor(
                 finish_reasons.append(choice.finish_reason)
             choice_deltas.append(
                 ChoiceDelta(
-                    system=_OPENAI_SYSTEM,
                     index=choice.index,
                     content=choice.delta.content,
                     tool_calls=choice.delta.tool_calls,

@@ -1,7 +1,7 @@
 """The `AnthropicInstrumentor` implementation for instrumenting Anthropic clients."""
 
 import logging
-from typing import Iterable, Literal, TypeAlias, cast
+from typing import Iterable, Literal, TypeAlias
 from typing_extensions import Required
 
 from anthropic import (
@@ -13,6 +13,8 @@ from anthropic import (
     AsyncAnthropicVertex,
 )
 from anthropic.types import (
+    ContentBlock,
+    ContentBlockParam,
     Message as AnthropicMessage,
     MessageParam,
     MessageStreamEvent,
@@ -23,34 +25,31 @@ from anthropic.types import (
     ToolChoiceParam,
     ToolUnionParam,
 )
-from opentelemetry.semconv._incubating.attributes import gen_ai_attributes
-
-from ..utils import json_dumps
 
 from . import _utils
 from .base_instrumentor import BaseInstrumentor
 from .types import (
-    AssistantMessageEvent,
     BaseKwargs,
     ChoiceDelta,
-    ChoiceEvent,
-    FunctionCall,
     FunctionCallDelta,
     GenAIRequestAttributes,
     GenAIResponseAttributes,
-    Message,
-    MessageEvent,
-    SystemMessageEvent,
-    ToolCall,
+    InputMessage,
+    InputMessagePart,
+    InputOtherPart,
+    InputTextPart,
+    OutputMessage,
+    OutputMessagePart,
+    OutputOtherPart,
+    OutputTextPart,
+    SystemInstruction,
     ToolCallDelta,
-    ToolMessageEvent,
-    UserMessageEvent,
+    ToolCallPart,
+    ToolCallResponsePart,
 )
 
 logger = logging.getLogger(__name__)
 
-
-_ANTHROPIC_SYSTEM = gen_ai_attributes.GenAiSystemValues.ANTHROPIC.value
 
 AnthropicClient: TypeAlias = (
     Anthropic
@@ -84,75 +83,116 @@ class _AnthropicKwargs(BaseKwargs, total=False):
     top_p: float
 
 
-def _process_user_message(
-    message: MessageParam,
-) -> tuple[UserMessageEvent, list[ToolMessageEvent]]:
-    """Returns user message event and any tool message events from Anthropic message."""
-    content = message["content"]
+def _process_system_instructions(
+    system_content: str | Iterable[TextBlockParam],
+) -> list[SystemInstruction]:
+    """Returns system instructions from Anthropic system content."""
+    if isinstance(system_content, str):
+        return [SystemInstruction(type="text", content=system_content)]
+
+    return [
+        SystemInstruction(type="text", content=block.get("text", ""))
+        for block in system_content
+    ]
+
+
+def _process_content(
+    content: str | Iterable[ContentBlock | ContentBlockParam],
+) -> list[InputMessagePart]:
+    """Returns the list of input message parts from processing the content."""
     if isinstance(content, str):
-        return UserMessageEvent(system=_ANTHROPIC_SYSTEM, content=content), []
-    text, tool_message_events = "", []
+        return [InputTextPart(type="text", content=content)]
+
+    parts: list[InputMessagePart] = []
+
     for block in content:
         if not isinstance(block, dict):
             if block.type == "text":
-                text += block.text
-        else:
-            if block["type"] == "text":
-                text += block["text"]
-            elif block["type"] == "tool_result":
-                tool_message_events.append(
-                    ToolMessageEvent(
-                        system=_ANTHROPIC_SYSTEM,
-                        content=block.get("content"),
-                        id=block.get("tool_use_id"),
+                parts.append(
+                    InputTextPart(
+                        type="text",
+                        content=block.text,
                     )
                 )
-    user_message_event = UserMessageEvent(
-        system=_ANTHROPIC_SYSTEM, content=text or None
-    )
-    return user_message_event, tool_message_events
-
-
-def _process_assistant_message(
-    message: MessageParam | AnthropicMessage,
-) -> tuple[str, list[ToolCall]]:
-    """Returns content string and tool calls from Anthropic assistant message."""
-    if isinstance(message, AnthropicMessage):
-        message = cast(MessageParam, message.model_dump())
-    content = message["content"]
-    if isinstance(content, str):
-        return content, []
-    text, tool_calls = "", []
-    for block in content:
-        if not isinstance(block, dict):
-            if block.type == "text":
-                text += block.text
             elif block.type == "tool_use":
-                tool_calls.append(
-                    ToolCall(
+                parts.append(
+                    ToolCallPart(
+                        type="tool_call",
                         id=block.id,
-                        type="function",
-                        function=FunctionCall(
-                            name=block.name,
-                            arguments=json_dumps(block.input),
-                        ),
+                        name=block.name,
+                        arguments=block.input if isinstance(block.input, dict) else {},
                     )
                 )
+            elif block.type:
+                block_data = block.model_dump()
+                parts.append(InputOtherPart(type=block.type, data=block_data))
         else:
-            if block["type"] == "text":
-                text += block["text"]
-            elif block["type"] == "tool_use":
-                tool_calls.append(
-                    ToolCall(
-                        id=block["id"],
-                        type="function",
-                        function=FunctionCall(
-                            name=block["name"],
-                            arguments=json_dumps(block["input"]),
-                        ),
+            block_type = block["type"]
+            if block_type == "text":
+                parts.append(
+                    InputTextPart(
+                        type="text",
+                        content=block.get("text", ""),
                     )
                 )
-    return text, tool_calls
+            elif block_type == "tool_use":
+                tool_input = block.get("input", {})
+                parts.append(
+                    ToolCallPart(
+                        type="tool_call",
+                        id=block.get("id", ""),
+                        name=block.get("name", ""),
+                        arguments=tool_input if isinstance(tool_input, dict) else {},
+                    )
+                )
+            elif block_type == "tool_result":
+                tool_use_id = block.get("tool_use_id", "")
+                tool_content = block.get("content", "")
+
+                if isinstance(tool_content, str):
+                    parts.append(
+                        ToolCallResponsePart(
+                            type="tool_call_response",
+                            id=tool_use_id,
+                            result=tool_content,
+                        )
+                    )
+                elif isinstance(tool_content, list):
+                    for content_block in tool_content:
+                        if content_block.get("type") == "text":
+                            parts.append(
+                                ToolCallResponsePart(
+                                    type="tool_call_response",
+                                    id=tool_use_id,
+                                    result=content_block.get("text", ""),
+                                )
+                            )
+            else:
+                parts.append(InputOtherPart(type=block_type, data=block))
+
+    return parts
+
+
+def _process_messages(
+    kwargs: _AnthropicKwargs,
+) -> tuple[list[SystemInstruction], list[InputMessage]]:
+    """Returns system instructions and input messages from Anthropic kwargs."""
+    system_instructions: list[SystemInstruction] = []
+    input_messages: list[InputMessage] = []
+
+    if system_content := kwargs.get("system"):
+        system_instructions = _process_system_instructions(system_content)
+
+    for message in kwargs.get("messages", []):
+        content = message.get("content")
+        parts = _process_content(content)
+        match message.get("role"):
+            case "user":
+                input_messages.append(InputMessage(role="user", parts=parts))
+            case "assistant":
+                input_messages.append(InputMessage(role="assistant", parts=parts))
+
+    return system_instructions, input_messages
 
 
 class _AnthropicInstrumentor(
@@ -166,13 +206,15 @@ class _AnthropicInstrumentor(
     """Anthropic client instrumentor for telemetry and tracing."""
 
     @staticmethod
-    def _get_request_attributes(
+    def _process_request(
         kwargs: _AnthropicKwargs,
         client: AnthropicClient,
     ) -> GenAIRequestAttributes:
         """Returns request attributes extracted from Anthropic message kwargs."""
+        system_instructions, input_messages = _process_messages(kwargs)
+
         return GenAIRequestAttributes(
-            GEN_AI_SYSTEM=_ANTHROPIC_SYSTEM,
+            GEN_AI_PROVIDER_NAME="anthropic",
             SERVER_ADDRESS=client._client.base_url.host,
             SERVER_PORT=client._client.base_url.port,
             GEN_AI_REQUEST_MODEL=kwargs.get("model"),
@@ -181,50 +223,42 @@ class _AnthropicInstrumentor(
             GEN_AI_REQUEST_TOP_K=kwargs.get("top_k"),
             GEN_AI_REQUEST_MAX_TOKENS=kwargs.get("max_tokens"),
             GEN_AI_REQUEST_STOP_SEQUENCES=kwargs.get("stop_sequences"),
+            GEN_AI_SYSTEM_INSTRUCTIONS=system_instructions or None,
+            GEN_AI_INPUT_MESSAGES=input_messages or None,
         )
-
-    @staticmethod
-    def _process_messages(
-        kwargs: _AnthropicKwargs,
-    ) -> list[MessageEvent]:
-        """Returns standardized message events converted from Anthropic messages."""
-        message_events: list[MessageEvent] = []
-        if system_content := kwargs.get("system"):
-            message_events.append(
-                SystemMessageEvent(system=_ANTHROPIC_SYSTEM, content=system_content)
-            )
-        for message in kwargs.get("messages", []):
-            match message["role"]:
-                case "user":
-                    user_message_event, tool_message_events = _process_user_message(
-                        message
-                    )
-                    message_events.append(user_message_event)
-                    message_events += tool_message_events
-                case "assistant":
-                    content, tool_calls = _process_assistant_message(message)
-                    message_events.append(
-                        AssistantMessageEvent(
-                            system=_ANTHROPIC_SYSTEM,
-                            content=content,
-                            tool_calls=tool_calls or None,
-                        )
-                    )
-
-        return message_events
 
     @staticmethod
     def _process_response(
         response: AnthropicMessage,
-    ) -> tuple[list[ChoiceEvent], GenAIResponseAttributes]:
-        """Returns the choice events list and response attributes from Anthropic response."""
-        content, tool_calls = _process_assistant_message(response)
-        choice_event = ChoiceEvent(
-            system=_ANTHROPIC_SYSTEM,
-            index=0,
-            message=Message(role="assistant", content=content),
+    ) -> GenAIResponseAttributes:
+        """Returns response attributes with output messages from Anthropic response."""
+        parts: list[OutputMessagePart] = []
+
+        for block in response.content:
+            if block.type == "text":
+                parts.append(
+                    OutputTextPart(
+                        type="text",
+                        content=block.text,
+                    )
+                )
+            elif block.type == "tool_use":
+                parts.append(
+                    ToolCallPart(
+                        type="tool_call",
+                        id=block.id,
+                        name=block.name,
+                        arguments=block.input if isinstance(block.input, dict) else {},
+                    )
+                )
+            elif block.type:
+                block_data = block.model_dump()
+                parts.append(OutputOtherPart(type=block.type, data=block_data))
+
+        output_message = OutputMessage(
+            role="assistant",
+            parts=parts,
             finish_reason=response.stop_reason,
-            tool_calls=tool_calls or None,
         )
 
         finish_reasons = [response.stop_reason] if response.stop_reason else None
@@ -234,9 +268,10 @@ class _AnthropicInstrumentor(
             GEN_AI_RESPONSE_FINISH_REASONS=finish_reasons,
             GEN_AI_USAGE_INPUT_TOKENS=response.usage.input_tokens,
             GEN_AI_USAGE_OUTPUT_TOKENS=response.usage.output_tokens,
+            GEN_AI_OUTPUT_MESSAGES=[output_message],
         )
 
-        return [choice_event], response_attributes
+        return response_attributes
 
     @staticmethod
     def _process_chunk(
@@ -245,7 +280,6 @@ class _AnthropicInstrumentor(
         """Returns response attributes and choice deltas from Anthropic streaming chunk."""
         response_attributes = GenAIResponseAttributes()
         choice_delta = ChoiceDelta(
-            system=_ANTHROPIC_SYSTEM,
             index=0,
             content=None,
             tool_calls=None,
@@ -289,7 +323,7 @@ class _AnthropicInstrumentor(
                         type="function",
                         function=FunctionCallDelta(
                             name=None,
-                            arguments=json_dumps(chunk.delta.partial_json),
+                            arguments=chunk.delta.partial_json,
                         ),
                         index=chunk.index,
                     )

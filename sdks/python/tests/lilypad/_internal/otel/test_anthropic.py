@@ -50,57 +50,67 @@ def test_anthropic_simple(
         system="You are a helpful assistant who speaks like a pirate.",
         messages=[{"role": "user", "content": "Hello, say 'Hi' back to me"}],
         max_tokens=50,
+        top_k=10,
     )
 
     assert isinstance(response, Message)
 
     spans = span_exporter.get_finished_spans()
     assert len(spans) == 1
-    assert (
-        extract_span_data(spans[0])
-        == snapshot(
+
+    span_data = extract_span_data(spans[0])
+    attrs = span_data["attributes"]
+
+    assert attrs.pop("gen_ai.system_instructions") == snapshot(
+        [
             {
-                "name": "chat claude-3-haiku-20240307",
-                "attributes": {
-                    "gen_ai.operation.name": "chat",
-                    "gen_ai.request.model": "claude-3-haiku-20240307",
-                    "gen_ai.request.max_tokens": 50,
-                    "server.address": "api.anthropic.com",
-                    "gen_ai.system": "anthropic",
-                    "gen_ai.response.model": "claude-3-haiku-20240307",
-                    "gen_ai.response.finish_reasons": ("max_tokens",),
-                    "gen_ai.response.id": "msg_01MFf2ubMLgYA9HRC9p4CGrx",
-                    "gen_ai.usage.input_tokens": 29,
-                    "gen_ai.usage.output_tokens": 50,
-                },
-                "status": {"status_code": "UNSET", "description": None},
-                "events": [
-                    {
-                        "name": "gen_ai.system.message",
-                        "attributes": {
-                            "gen_ai.system": "anthropic",
-                            "content": "You are a helpful assistant who speaks like a pirate.",
-                        },
-                    },
-                    {
-                        "name": "gen_ai.user.message",
-                        "attributes": {
-                            "gen_ai.system": "anthropic",
-                            "content": "Hello, say 'Hi' back to me",
-                        },
-                    },
-                    {
-                        "name": "gen_ai.choice",
-                        "attributes": {
-                            "gen_ai.system": "anthropic",
-                            "message": '{"role":"assistant","content":"Ahoy, matey! Ye be speakin\' to the most scurvy-ridden pirate of the high seas. Avast, ye landlubber! *clears pirate-y throat* Ah"}',  # codespell:ignore speakin
-                            "index": 0,
-                            "finish_reason": "max_tokens",
-                        },
-                    },
-                ],
+                "type": "text",
+                "content": "You are a helpful assistant who speaks like a pirate.",
             }
-        )
+        ]
+    )
+    assert attrs.pop("gen_ai.input.messages") == snapshot(
+        [
+            {
+                "role": "user",
+                "parts": [{"type": "text", "content": "Hello, say 'Hi' back to me"}],
+            }
+        ]
+    )
+    assert attrs.pop("gen_ai.output.messages") == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [
+                    {
+                        "type": "text",
+                        "content": 'Ahoy, me hearty! *tips pirate hat* Avast, ye scurvy dog! It be I, yer friendly neighborhood pirate assistant, here to shiver yer timbers with a hearty "',
+                    }
+                ],
+                "finish_reason": "max_tokens",
+            }
+        ]
+    )
+
+    assert span_data == snapshot(
+        {
+            "name": "chat claude-3-haiku-20240307",
+            "attributes": {
+                "gen_ai.operation.name": "chat",
+                "gen_ai.request.model": "claude-3-haiku-20240307",
+                "gen_ai.request.top_k": 10,
+                "gen_ai.request.max_tokens": 50,
+                "server.address": "api.anthropic.com",
+                "gen_ai.provider.name": "anthropic",
+                "gen_ai.response.model": "claude-3-haiku-20240307",
+                "gen_ai.response.finish_reasons": ("max_tokens",),
+                "gen_ai.response.id": "msg_01AgCT7gFuX58KbruuN7ySSE",
+                "gen_ai.usage.input_tokens": 29,
+                "gen_ai.usage.output_tokens": 50,
+            },
+            "status": {"status_code": "UNSET", "description": None},
+            "events": [],
+        }
     )
 
 
@@ -121,7 +131,42 @@ async def test_async_anthropic_simple(
 
     spans = span_exporter.get_finished_spans()
     assert len(spans) == 1
-    assert extract_span_data(spans[0]) == snapshot(
+
+    span_data = extract_span_data(spans[0])
+    attrs = span_data["attributes"]
+
+    assert attrs.pop("gen_ai.system_instructions") == snapshot(
+        [
+            {
+                "type": "text",
+                "content": "You are a helpful assistant who speaks like a pirate.",
+            }
+        ]
+    )
+    assert attrs.pop("gen_ai.input.messages") == snapshot(
+        [
+            {
+                "role": "user",
+                "parts": [{"type": "text", "content": "Hello, say 'Hi' back to me"}],
+            }
+        ]
+    )
+    assert attrs.pop("gen_ai.output.messages") == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [
+                    {
+                        "type": "text",
+                        "content": "Ahoy, matey! Avast ye, it be I, yer trusty pirate assistant. Shiver me timbers, 'tis a pleasure to make yer acquaintance. Yo ho ho an",
+                    }
+                ],
+                "finish_reason": "max_tokens",
+            }
+        ]
+    )
+
+    assert span_data == snapshot(
         {
             "name": "chat claude-3-haiku-20240307",
             "attributes": {
@@ -129,7 +174,7 @@ async def test_async_anthropic_simple(
                 "gen_ai.request.model": "claude-3-haiku-20240307",
                 "gen_ai.request.max_tokens": 50,
                 "server.address": "api.anthropic.com",
-                "gen_ai.system": "anthropic",
+                "gen_ai.provider.name": "anthropic",
                 "gen_ai.response.model": "claude-3-haiku-20240307",
                 "gen_ai.response.finish_reasons": ("max_tokens",),
                 "gen_ai.response.id": "msg_01FEMUQUV6kDqyh8pS7SMNav",
@@ -137,31 +182,7 @@ async def test_async_anthropic_simple(
                 "gen_ai.usage.output_tokens": 50,
             },
             "status": {"status_code": "UNSET", "description": None},
-            "events": [
-                {
-                    "name": "gen_ai.system.message",
-                    "attributes": {
-                        "gen_ai.system": "anthropic",
-                        "content": "You are a helpful assistant who speaks like a pirate.",
-                    },
-                },
-                {
-                    "name": "gen_ai.user.message",
-                    "attributes": {
-                        "gen_ai.system": "anthropic",
-                        "content": "Hello, say 'Hi' back to me",
-                    },
-                },
-                {
-                    "name": "gen_ai.choice",
-                    "attributes": {
-                        "gen_ai.system": "anthropic",
-                        "message": '{"role":"assistant","content":"Ahoy, matey! Avast ye, it be I, yer trusty pirate assistant. Shiver me timbers, \'tis a pleasure to make yer acquaintance. Yo ho ho an"}',
-                        "index": 0,
-                        "finish_reason": "max_tokens",
-                    },
-                },
-            ],
+            "events": [],
         }
     )
 
@@ -186,41 +207,20 @@ def test_anthropic_streaming(
 
     spans = span_exporter.get_finished_spans()
     assert len(spans) == 1
-    assert extract_span_data(spans[0]) == snapshot(
-        {
-            "name": "chat claude-3-haiku-20240307",
-            "attributes": {
-                "gen_ai.operation.name": "chat",
-                "gen_ai.request.model": "claude-3-haiku-20240307",
-                "gen_ai.request.max_tokens": 50,
-                "server.address": "api.anthropic.com",
-                "gen_ai.system": "anthropic",
-                "gen_ai.response.model": "claude-3-haiku-20240307",
-                "gen_ai.response.id": "msg_013eVBuUgEL8uJqwpKk32kgP",
-                "gen_ai.response.finish_reasons": ("end_turn",),
-                "gen_ai.usage.input_tokens": 11,
-                "gen_ai.usage.output_tokens": 12,
-            },
-            "status": {"status_code": "UNSET", "description": None},
-            "events": [
-                {
-                    "name": "gen_ai.user.message",
-                    "attributes": {
-                        "gen_ai.system": "anthropic",
-                        "content": "Count to 3",
-                    },
-                },
-                {
-                    "name": "gen_ai.choice",
-                    "attributes": {
-                        "gen_ai.system": "anthropic",
-                        "index": 0,
-                        "finish_reason": "end_turn",
-                        "message": '{"role":"assistant","content":"1, 2, 3."}',
-                    },
-                },
-            ],
-        }
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [{"role": "user", "parts": [{"type": "text", "content": "Count to 3"}]}]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [{"type": "text", "content": "1, 2, 3."}],
+                "finish_reason": "end_turn",
+            }
+        ]
     )
 
 
@@ -245,41 +245,20 @@ async def test_async_anthropic_streaming(
 
     spans = span_exporter.get_finished_spans()
     assert len(spans) == 1
-    assert extract_span_data(spans[0]) == snapshot(
-        {
-            "name": "chat claude-3-haiku-20240307",
-            "attributes": {
-                "gen_ai.operation.name": "chat",
-                "gen_ai.request.model": "claude-3-haiku-20240307",
-                "gen_ai.request.max_tokens": 50,
-                "server.address": "api.anthropic.com",
-                "gen_ai.system": "anthropic",
-                "gen_ai.response.model": "claude-3-haiku-20240307",
-                "gen_ai.response.id": "msg_011YutgMjUjMJuojwy296qQF",
-                "gen_ai.response.finish_reasons": ("end_turn",),
-                "gen_ai.usage.input_tokens": 11,
-                "gen_ai.usage.output_tokens": 12,
-            },
-            "status": {"status_code": "UNSET", "description": None},
-            "events": [
-                {
-                    "name": "gen_ai.user.message",
-                    "attributes": {
-                        "gen_ai.system": "anthropic",
-                        "content": "Count to 3",
-                    },
-                },
-                {
-                    "name": "gen_ai.choice",
-                    "attributes": {
-                        "gen_ai.system": "anthropic",
-                        "index": 0,
-                        "finish_reason": "end_turn",
-                        "message": '{"role":"assistant","content":"1, 2, 3."}',
-                    },
-                },
-            ],
-        }
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [{"role": "user", "parts": [{"type": "text", "content": "Count to 3"}]}]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [{"type": "text", "content": "1, 2, 3."}],
+                "finish_reason": "end_turn",
+            }
+        ]
     )
 
 
@@ -299,41 +278,26 @@ def test_anthropic_streaming_with_context_manager(
     assert len(chunks) > 0
 
     spans = span_exporter.get_finished_spans()
-    assert extract_span_data(spans[0]) == snapshot(
-        {
-            "name": "chat claude-3-5-sonnet-20241022",
-            "attributes": {
-                "gen_ai.system": "anthropic",
-                "gen_ai.operation.name": "chat",
-                "gen_ai.request.model": "claude-3-5-sonnet-20241022",
-                "gen_ai.request.max_tokens": 200,
-                "server.address": "api.anthropic.com",
-                "gen_ai.response.id": "msg_01EVsHjET3nRHxwr1bbuxK96",
-                "gen_ai.response.model": "claude-3-5-sonnet-20241022",
-                "gen_ai.response.finish_reasons": ("end_turn",),
-                "gen_ai.usage.input_tokens": 17,
-                "gen_ai.usage.output_tokens": 10,
-            },
-            "status": {"status_code": "UNSET", "description": None},
-            "events": [
-                {
-                    "name": "gen_ai.user.message",
-                    "attributes": {
-                        "gen_ai.system": "anthropic",
-                        "content": "Hello, say 'Hi' back to me",
-                    },
-                },
-                {
-                    "name": "gen_ai.choice",
-                    "attributes": {
-                        "gen_ai.system": "anthropic",
-                        "index": 0,
-                        "message": '{"role":"assistant","content":"Hi! How are you today?"}',
-                        "finish_reason": "end_turn",
-                    },
-                },
-            ],
-        }
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [
+            {
+                "role": "user",
+                "parts": [{"type": "text", "content": "Hello, say 'Hi' back to me"}],
+            }
+        ]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [{"type": "text", "content": "Hi! How are you today?"}],
+                "finish_reason": "end_turn",
+            }
+        ]
     )
 
 
@@ -356,41 +320,26 @@ async def test_async_anthropic_streaming_with_context_manager(
     assert len(chunks) > 0
 
     spans = span_exporter.get_finished_spans()
-    assert extract_span_data(spans[0]) == snapshot(
-        {
-            "name": "chat claude-3-5-sonnet-20241022",
-            "attributes": {
-                "gen_ai.system": "anthropic",
-                "gen_ai.operation.name": "chat",
-                "gen_ai.request.model": "claude-3-5-sonnet-20241022",
-                "gen_ai.request.max_tokens": 200,
-                "server.address": "api.anthropic.com",
-                "gen_ai.response.id": "msg_0148n4FQ8wNUD2Gsp1rqkgEf",
-                "gen_ai.response.model": "claude-3-5-sonnet-20241022",
-                "gen_ai.response.finish_reasons": ("end_turn",),
-                "gen_ai.usage.input_tokens": 17,
-                "gen_ai.usage.output_tokens": 9,
-            },
-            "status": {"status_code": "UNSET", "description": None},
-            "events": [
-                {
-                    "name": "gen_ai.user.message",
-                    "attributes": {
-                        "gen_ai.system": "anthropic",
-                        "content": "Hello, say 'Hi' back to me",
-                    },
-                },
-                {
-                    "name": "gen_ai.choice",
-                    "attributes": {
-                        "gen_ai.system": "anthropic",
-                        "index": 0,
-                        "message": '{"role":"assistant","content":"Hi! How are you?"}',
-                        "finish_reason": "end_turn",
-                    },
-                },
-            ],
-        }
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [
+            {
+                "role": "user",
+                "parts": [{"type": "text", "content": "Hello, say 'Hi' back to me"}],
+            }
+        ]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [{"type": "text", "content": "Hi! How are you?"}],
+                "finish_reason": "end_turn",
+            }
+        ]
     )
 
 
@@ -456,83 +405,71 @@ def test_anthropic_tool_message_resinsertion(
     assert response.content
     spans = span_exporter.get_finished_spans()
     assert len(spans) == 1
-    assert extract_span_data(spans[0]) == snapshot(
-        {
-            "name": "chat claude-3-haiku-20240307",
-            "attributes": {
-                "gen_ai.operation.name": "chat",
-                "gen_ai.request.model": "claude-3-haiku-20240307",
-                "gen_ai.request.max_tokens": 100,
-                "server.address": "api.anthropic.com",
-                "gen_ai.system": "anthropic",
-                "gen_ai.response.model": "claude-3-haiku-20240307",
-                "gen_ai.response.finish_reasons": ("end_turn",),
-                "gen_ai.response.id": "msg_01LgXWsyXxofdfwGDrGakeJR",
-                "gen_ai.usage.input_tokens": 194,
-                "gen_ai.usage.output_tokens": 20,
-            },
-            "status": {"status_code": "UNSET", "description": None},
-            "events": [
-                {
-                    "name": "gen_ai.user.message",
-                    "attributes": {
-                        "gen_ai.system": "anthropic",
-                        "content": "What is 2+2?",
-                    },
-                },
-                {
-                    "name": "gen_ai.assistant.message",
-                    "attributes": {
-                        "gen_ai.system": "anthropic",
-                        "content": "Let me run the calculation twice.",
-                        "tool_calls": '[{"id":"toolu_test123","type":"function","function":{"name":"calculate","arguments":"{\\"expression\\":\\"2+2\\"}"}},{"id":"toolu_test456","type":"function","function":{"name":"calculate","arguments":"{\\"expression\\":\\"2+2\\"}"}}]',
-                    },
-                },
-                {
-                    "name": "gen_ai.user.message",
-                    "attributes": {"gen_ai.system": "anthropic"},
-                },
-                {
-                    "name": "gen_ai.tool.message",
-                    "attributes": {
-                        "gen_ai.system": "anthropic",
-                        "content": "4",
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [
+            {"role": "user", "parts": [{"type": "text", "content": "What is 2+2?"}]},
+            {
+                "role": "assistant",
+                "parts": [
+                    {"type": "text", "content": "Let me run the calculation twice."},
+                    {
+                        "type": "tool_call",
                         "id": "toolu_test123",
+                        "name": "calculate",
+                        "arguments": {"expression": "2+2"},
                     },
-                },
-                {
-                    "name": "gen_ai.tool.message",
-                    "attributes": {
-                        "gen_ai.system": "anthropic",
-                        "content": "4",
+                    {
+                        "type": "tool_call",
                         "id": "toolu_test456",
+                        "name": "calculate",
+                        "arguments": {"expression": "2+2"},
                     },
-                },
-                {
-                    "name": "gen_ai.assistant.message",
-                    "attributes": {
-                        "gen_ai.system": "anthropic",
-                        "content": "The answer is 4!",
+                ],
+            },
+            {
+                "role": "user",
+                "parts": [
+                    {
+                        "type": "tool_call_response",
+                        "id": "toolu_test123",
+                        "result": "4",
                     },
-                },
-                {
-                    "name": "gen_ai.user.message",
-                    "attributes": {
-                        "gen_ai.system": "anthropic",
-                        "content": "Awesome! What about 5+1?",
+                    {
+                        "type": "tool_call_response",
+                        "id": "toolu_test456",
+                        "result": "4",
                     },
-                },
-                {
-                    "name": "gen_ai.choice",
-                    "attributes": {
-                        "gen_ai.system": "anthropic",
-                        "index": 0,
-                        "message": '{"role":"assistant","content":"Okay, let\'s calculate 5+1:\\n\\n"}',
-                        "finish_reason": "end_turn",
-                    },
-                },
-            ],
-        }
+                ],
+            },
+            {
+                "role": "assistant",
+                "parts": [{"type": "text", "content": "The answer is 4!"}],
+            },
+            {
+                "role": "user",
+                "parts": [{"type": "text", "content": "Awesome! What about 5+1?"}],
+            },
+        ]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [
+                    {
+                        "type": "text",
+                        "content": """\
+Okay, let's calculate 5+1:
+
+""",
+                    }
+                ],
+                "finish_reason": "end_turn",
+            }
+        ]
     )
 
 
@@ -572,42 +509,42 @@ def test_anthropic_streaming_with_tools(
     assert len(chunks) > 0
 
     spans = span_exporter.get_finished_spans()
-    assert extract_span_data(spans[0]) == snapshot(
-        {
-            "name": "chat claude-3-5-sonnet-20241022",
-            "attributes": {
-                "gen_ai.operation.name": "chat",
-                "gen_ai.request.model": "claude-3-5-sonnet-20241022",
-                "gen_ai.request.max_tokens": 200,
-                "server.address": "api.anthropic.com",
-                "gen_ai.system": "anthropic",
-                "gen_ai.response.model": "claude-3-5-sonnet-20241022",
-                "gen_ai.response.id": "msg_01R5YTQA3sFa8rg7c2fFhwYC",
-                "gen_ai.response.finish_reasons": ("tool_use",),
-                "gen_ai.usage.input_tokens": 423,
-                "gen_ai.usage.output_tokens": 103,
-            },
-            "status": {"status_code": "UNSET", "description": None},
-            "events": [
-                {
-                    "name": "gen_ai.user.message",
-                    "attributes": {
-                        "gen_ai.system": "anthropic",
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [
+            {
+                "role": "user",
+                "parts": [
+                    {
+                        "type": "text",
                         "content": "Calculate 123 * 456 using the calculator tool",
+                    }
+                ],
+            }
+        ]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [
+                    {
+                        "type": "text",
+                        "content": "I'll help you multiply 123 and 456 using the calculator tool.",
                     },
-                },
-                {
-                    "name": "gen_ai.choice",
-                    "attributes": {
-                        "gen_ai.system": "anthropic",
-                        "index": 0,
-                        "message": '{"role":"assistant","content":"I\'ll help you multiply 123 and 456 using the calculator tool."}',
-                        "finish_reason": "tool_use",
-                        "tool_calls": '[{"id":"toolu_01UkyykiM4YquEG1j4m4isWT","type":"function","function":{"name":"calculator","arguments":"\\"\\"\\"{\\\\\\"operation\\"\\"\\\\\\": \\\\\\"mul\\"\\"tiply\\\\\\"\\"\\", \\\\\\"a\\\\\\": 123\\"\\", \\\\\\"b\\\\\\"\\"\\": \\"\\"456}\\""}}]',
+                    {
+                        "type": "tool_call",
+                        "id": "toolu_01UkyykiM4YquEG1j4m4isWT",
+                        "name": "calculator",
+                        "arguments": {"operation": "multiply", "a": 123, "b": 456},
                     },
-                },
-            ],
-        }
+                ],
+                "finish_reason": "tool_use",
+            }
+        ]
     )
 
 
@@ -626,3 +563,433 @@ def test_anthropic_instrumentation_idempotent() -> None:
     second_create = client.messages.create
 
     assert second_create is first_create
+
+
+@pytest.mark.vcr()
+def test_anthropic_system_list_content(
+    client: Anthropic, span_exporter: InMemorySpanExporter
+) -> None:
+    """Test system message with list content."""
+    response = client.messages.create(
+        model="claude-3-haiku-20240307",
+        system=[{"type": "text", "text": "You are helpful"}],
+        messages=[{"role": "user", "content": "Hi"}],
+        max_tokens=50,
+    )
+
+    assert isinstance(response, Message)
+    spans = span_exporter.get_finished_spans()
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.system_instructions"] == snapshot(
+        [{"type": "text", "content": "You are helpful"}]
+    )
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [{"role": "user", "parts": [{"type": "text", "content": "Hi"}]}]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [{"type": "text", "content": "Hello!"}],
+                "finish_reason": "end_turn",
+            }
+        ]
+    )
+
+
+@pytest.mark.vcr()
+def test_anthropic_tool_result_list_content_unified(
+    client: Anthropic, span_exporter: InMemorySpanExporter
+) -> None:
+    """Test tool result with both dict and Pydantic list content formats."""
+    response = client.messages.create(
+        model="claude-3-haiku-20240307",
+        messages=[
+            {"role": "user", "content": "What is 2+2 and 3+3?"},
+            {
+                "role": "assistant",
+                "content": [
+                    TextBlock(type="text", text="Let me calculate both"),
+                    ToolUseBlock(
+                        id="toolu_test1",
+                        name="calc",
+                        input={"expr": "2+2"},
+                        type="tool_use",
+                    ),
+                    ToolUseBlock(
+                        id="toolu_test2",
+                        name="calc",
+                        input={"expr": "3+3"},
+                        type="tool_use",
+                    ),
+                ],
+            },
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": "toolu_test1",
+                        "content": [
+                            {"type": "text", "text": "4"},
+                            {"type": "text", "text": '{"result": 4}'},
+                        ],
+                    },
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": "toolu_test2",
+                        "content": [
+                            {"type": "text", "text": "6"},
+                            {"type": "text", "text": '{"result": 6}'},
+                        ],
+                    },
+                ],
+            },
+        ],
+        max_tokens=50,
+    )
+
+    assert isinstance(response, Message)
+    spans = span_exporter.get_finished_spans()
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [
+            {
+                "role": "user",
+                "parts": [{"type": "text", "content": "What is 2+2 and 3+3?"}],
+            },
+            {
+                "role": "assistant",
+                "parts": [
+                    {"type": "text", "content": "Let me calculate both"},
+                    {
+                        "type": "tool_call",
+                        "id": "toolu_test1",
+                        "name": "calc",
+                        "arguments": {"expr": "2+2"},
+                    },
+                    {
+                        "type": "tool_call",
+                        "id": "toolu_test2",
+                        "name": "calc",
+                        "arguments": {"expr": "3+3"},
+                    },
+                ],
+            },
+            {
+                "role": "user",
+                "parts": [
+                    {"type": "tool_call_response", "id": "toolu_test1", "result": "4"},
+                    {
+                        "type": "tool_call_response",
+                        "id": "toolu_test1",
+                        "result": '{"result": 4}',
+                    },
+                    {"type": "tool_call_response", "id": "toolu_test2", "result": "6"},
+                    {
+                        "type": "tool_call_response",
+                        "id": "toolu_test2",
+                        "result": '{"result": 6}',
+                    },
+                ],
+            },
+        ]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [{"type": "text", "content": "Both answers: 4 and 6"}],
+                "finish_reason": "end_turn",
+            }
+        ]
+    )
+
+
+@pytest.mark.vcr()
+def test_anthropic_assistant_content_formats_unified(
+    client: Anthropic, span_exporter: InMemorySpanExporter
+) -> None:
+    """Test assistant message with Pydantic and dict content in various formats."""
+    from anthropic.types import ThinkingBlock
+
+    response = client.messages.create(
+        model="claude-3-haiku-20240307",
+        messages=[
+            {"role": "user", "content": "Test all formats"},
+            {
+                "role": "assistant",
+                "content": [
+                    ThinkingBlock(
+                        type="thinking",
+                        thinking="Pydantic thinking",
+                        signature="sig_pydantic",
+                    ),
+                    TextBlock(type="text", text="Pydantic text"),
+                    {"type": "text", "text": "Dict text"},
+                    {
+                        "type": "thinking",
+                        "thinking": "Dict thinking",
+                        "signature": "sig_dict",
+                    },
+                ],
+            },
+            {"role": "user", "content": "Done"},
+        ],
+        max_tokens=50,
+    )
+
+    assert isinstance(response, Message)
+    spans = span_exporter.get_finished_spans()
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [
+            {
+                "role": "user",
+                "parts": [{"type": "text", "content": "Test all formats"}],
+            },
+            {
+                "role": "assistant",
+                "parts": [
+                    {
+                        "type": "thinking",
+                        "data": {
+                            "signature": "sig_pydantic",
+                            "thinking": "Pydantic thinking",
+                            "type": "thinking",
+                        },
+                    },
+                    {"type": "text", "content": "Pydantic text"},
+                    {"type": "text", "content": "Dict text"},
+                    {
+                        "type": "thinking",
+                        "data": {
+                            "type": "thinking",
+                            "thinking": "Dict thinking",
+                            "signature": "sig_dict",
+                        },
+                    },
+                ],
+            },
+            {"role": "user", "parts": [{"type": "text", "content": "Done"}]},
+        ]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [{"type": "text", "content": "OK"}],
+                "finish_reason": "end_turn",
+            }
+        ]
+    )
+
+
+@pytest.mark.vcr()
+def test_anthropic_non_streaming_tool_use_response(
+    client: Anthropic, span_exporter: InMemorySpanExporter
+) -> None:
+    """Test non-streaming response with tool_use."""
+    response = client.messages.create(
+        model="claude-3-haiku-20240307",
+        messages=[
+            {"role": "user", "content": "Use the calculator tool to compute 5+3"}
+        ],
+        tools=[
+            {
+                "name": "calculator",
+                "description": "Calculates expressions",
+                "input_schema": {
+                    "type": "object",
+                    "properties": {
+                        "expression": {"type": "string"},
+                    },
+                    "required": ["expression"],
+                },
+            }
+        ],
+        max_tokens=100,
+    )
+
+    assert isinstance(response, Message)
+    spans = span_exporter.get_finished_spans()
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [
+            {
+                "role": "user",
+                "parts": [
+                    {
+                        "type": "text",
+                        "content": "Use the calculator tool to compute 5+3",
+                    }
+                ],
+            }
+        ]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [
+                    {"type": "text", "content": "Let me calculate that"},
+                    {
+                        "type": "tool_call",
+                        "id": "toolu_test123",
+                        "name": "calculator",
+                        "arguments": {"expression": "5+3"},
+                    },
+                ],
+                "finish_reason": "tool_use",
+            }
+        ]
+    )
+
+
+@pytest.mark.vcr()
+def test_anthropic_response_with_thinking_block(
+    client: Anthropic, span_exporter: InMemorySpanExporter
+) -> None:
+    """Test response with thinking block from extended thinking mode."""
+    response = client.messages.create(
+        model="claude-3-7-sonnet-20250219",
+        messages=[{"role": "user", "content": "Think step by step: what is 2+2?"}],
+        max_tokens=2048,
+        thinking={"type": "enabled", "budget_tokens": 1024},
+    )
+
+    assert isinstance(response, Message)
+    assert any(block.type == "thinking" for block in response.content)
+    spans = span_exporter.get_finished_spans()
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [
+            {
+                "role": "user",
+                "parts": [
+                    {"type": "text", "content": "Think step by step: what is 2+2?"}
+                ],
+            }
+        ]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [
+                    {
+                        "type": "thinking",
+                        "data": {
+                            "signature": "ErUBCkYICBgCIkBRI2Of9owrTC79xOGnjbz/GTGQD+DZi7kCajgUYmBgKKM94ACYu5wnX9DR8i7bNlMq5py/nSi1xQDYhFV5/iEAEgxa0sRUVc9psfEPDpgaDMwVbzqiA1fUy3w+7CIwLt7/6k3pe3WYkMW3R5fS+GBBsOTKzqyJITfb1McUHD5Ld4VynrunKgCVBudQq8RcKh2PiH4y5bN8qHKsuu3GcdwjmAFnoIdDKRx1ev8hvxgC",
+                            "thinking": """\
+This is a very simple arithmetic question, but I'll solve it step by step as requested.
+
+Step 1: Identify the operation. We have addition, indicated by the "+" symbol.
+Step 2: Identify the numbers. We have 2 and 2.
+Step 3: Add the numbers. 2 + 2 = 4.
+
+So the answer is 4.\
+""",
+                            "type": "thinking",
+                        },
+                    },
+                    {
+                        "type": "text",
+                        "content": """\
+To calculate 2+2, I'll think step by step:
+
+Step 1: I need to add the numbers 2 and 2 together.
+Step 2: Addition means combining the quantities represented by each number.
+Step 3: If I have 2 of something and then get 2 more of that same thing, I'll have 4 total.
+Step 4: Therefore, 2+2=4.
+
+The answer is 4.\
+""",
+                    },
+                ],
+                "finish_reason": "end_turn",
+            }
+        ]
+    )
+
+
+@pytest.mark.vcr()
+def test_anthropic_vision_with_image(
+    client: Anthropic, span_exporter: InMemorySpanExporter
+) -> None:
+    """Test vision model with image URL to verify InputOtherPart handling."""
+    response = client.messages.create(
+        model="claude-3-5-sonnet-20241022",
+        messages=[
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": "What's in this image?"},
+                    {
+                        "type": "image",
+                        "source": {
+                            "type": "url",
+                            "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/dd/Gfp-wisconsin-madison-the-nature-boardwalk.jpg/2560px-Gfp-wisconsin-madison-the-nature-boardwalk.jpg",
+                        },
+                    },
+                ],
+            }
+        ],
+        max_tokens=200,
+    )
+
+    assert isinstance(response, Message)
+    spans = span_exporter.get_finished_spans()
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [
+            {
+                "role": "user",
+                "parts": [
+                    {"type": "text", "content": "What's in this image?"},
+                    {
+                        "type": "image",
+                        "data": {
+                            "type": "image",
+                            "source": {
+                                "type": "url",
+                                "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/dd/Gfp-wisconsin-madison-the-nature-boardwalk.jpg/2560px-Gfp-wisconsin-madison-the-nature-boardwalk.jpg",
+                            },
+                        },
+                    },
+                ],
+            }
+        ]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [
+                    {
+                        "type": "text",
+                        "content": "This is a beautiful nature landscape featuring a wooden boardwalk cutting through a lush green marshland or wetland area. The boardwalk extends into the distance, creating a perfect leading line through the tall grass and reeds. The sky is a vibrant blue with wispy white clouds stretching across it. In the background, there are trees and bushes along the horizon. The image has a peaceful, serene quality and appears to be taken during summer or late spring when the vegetation is at its most verdant. The wooden walkway appears to be well-maintained and provides a path for visitors to explore the natural area while protecting the delicate ecosystem beneath.",
+                    }
+                ],
+                "finish_reason": "end_turn",
+            }
+        ]
+    )

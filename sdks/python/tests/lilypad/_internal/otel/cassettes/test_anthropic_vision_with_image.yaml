@@ -1,0 +1,92 @@
+interactions:
+- request:
+    body: '{"max_tokens":200,"messages":[{"role":"user","content":[{"type":"text","text":"What''s
+      in this image?"},{"type":"image","source":{"type":"url","url":"https://upload.wikimedia.org/wikipedia/commons/thumb/d/dd/Gfp-wisconsin-madison-the-nature-boardwalk.jpg/2560px-Gfp-wisconsin-madison-the-nature-boardwalk.jpg"}}]}],"model":"claude-3-5-sonnet-20241022"}'
+    headers:
+      anthropic-version:
+      - '2023-06-01'
+      content-length:
+      - '351'
+      content-type:
+      - application/json
+      x-stainless-async:
+      - 'false'
+      x-stainless-lang:
+      - python
+      x-stainless-package-version:
+      - 0.63.0
+      x-stainless-read-timeout:
+      - '600'
+      x-stainless-retry-count:
+      - '0'
+      x-stainless-runtime:
+      - CPython
+      x-stainless-timeout:
+      - '600'
+    method: POST
+    uri: https://api.anthropic.com/v1/messages
+  response:
+    body:
+      string: !!binary |
+        H4sIAAAAAAAAAwAAAP//dFNda9wwEPwri559IZ/Q+rWF0j6WUCilHHvSnCVOlhzt6pxLyH8vspO2
+        SemT5Z3dnZnV6tGM2SGa3tjI1WFztbnZSE4Jurk8v7y+OL+8NJ0JzvRmlGF7fvHJXT98fRjHK3s3
+        f7v78v3m44crtaYzeprQsiDCA0xnSo4twCJBlJOazticFElN/+PxJV9x35Dl05tbH4SCENMOXDXs
+        a6TEWgsocnJieQLt0SIhDcQ05+yQaJe5uJnjgWxVbZD6kuvgiSlW8TQUINHIRXxrRLnQDF2OXMBn
+        dOvxVxfcK5ITCkkzqQe5xYNFR7aAdSWfUPawShHsWiSGhN/ErUo5RhoKi1BjKoCTlUoOp9XnMewK
+        J6VdrKA5qKc5yHSi2QcF2ZirExItUOsXVluyCAU9o89pIdmxPQwl1+S69l/QHJEWYGXdVfHtGPMy
+        FpDPJTzktAoJIw8gz7L4YYt9jR0JChLornIMelra8DSBi5Bm2jVnByRy6zVIHUeUNtPICpJpic4e
+        q8AjBihryGmxrBRUaMyidERxnHRV8nyVbf4zn97wzYhxM3JIyiHBLYqmko/BYVHO6mmfCx2DBM1r
+        Ge6nmNsoPNYl4rhcdpttRCtX2OdlATnEYJt82CwnUYy0QwKrPzNPPzsjmqdtAUtOpjdIbqu1JPMM
+        CO4qkoXpU42xM3V5BP2jCWmqutV8QBLTX9y8u+6MZeuxXRcpp+3rlPMXvIDd/7CX2saAyWNE4bi9
+        Gf/N/4Ne+LfoU2dy1Vf6rt53RlCOwWKrAcX0pi2+4+LM09MvAAAA//8DADxfPxkvBAAA
+    headers:
+      Connection:
+      - keep-alive
+      Content-Encoding:
+      - gzip
+      Content-Type:
+      - application/json
+      Date:
+      - Thu, 16 Oct 2025 04:49:51 GMT
+      Server:
+      - cloudflare
+      Transfer-Encoding:
+      - chunked
+      X-Robots-Tag:
+      - none
+      anthropic-ratelimit-input-tokens-limit:
+      - '400000'
+      anthropic-ratelimit-input-tokens-remaining:
+      - '400000'
+      anthropic-ratelimit-input-tokens-reset:
+      - '2025-10-16T04:49:48Z'
+      anthropic-ratelimit-output-tokens-limit:
+      - '80000'
+      anthropic-ratelimit-output-tokens-remaining:
+      - '80000'
+      anthropic-ratelimit-output-tokens-reset:
+      - '2025-10-16T04:49:51Z'
+      anthropic-ratelimit-requests-limit:
+      - '4000'
+      anthropic-ratelimit-requests-remaining:
+      - '3999'
+      anthropic-ratelimit-requests-reset:
+      - '2025-10-16T04:49:47Z'
+      anthropic-ratelimit-tokens-limit:
+      - '480000'
+      anthropic-ratelimit-tokens-remaining:
+      - '480000'
+      anthropic-ratelimit-tokens-reset:
+      - '2025-10-16T04:49:48Z'
+      cf-cache-status:
+      - DYNAMIC
+      strict-transport-security:
+      - max-age=31536000; includeSubDomains; preload
+      via:
+      - 1.1 google
+      x-envoy-upstream-service-time:
+      - '4252'
+    status:
+      code: 200
+      message: OK
+version: 1

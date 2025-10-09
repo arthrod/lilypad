@@ -38,17 +38,13 @@ def serialize_attribute_value(value: Any) -> AttributeValue | None:
     """Returns a serialized attribute value suitable for OpenTelemetry."""
     if value is None:
         return None
-
     if isinstance(value, str | bool | int | float):
         return value
-
     if isinstance(value, bytes):  # pragma: no cover
         return base64.b64encode(value).decode("utf-8")
-
     if isinstance(value, Sequence):  # pragma: no cover
         if not value:
             return []
-
         first_item = value[0]
         if (
             (
@@ -69,9 +65,6 @@ def serialize_attribute_value(value: Any) -> AttributeValue | None:
             isinstance(item, int | float) for item in value
         ):
             return [float(item) for item in value]
-        else:
-            # Heterogeneous sequence - serialize each item as a JSON string
-            return json_dumps(value)
 
     # Any other type - serialize as JSON string
     return json_dumps(value)

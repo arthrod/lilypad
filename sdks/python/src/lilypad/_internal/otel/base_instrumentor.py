@@ -24,13 +24,11 @@ from .types import (
     BoundAsyncMethod,
     BoundMethod,
     ChoiceDelta,
-    ChoiceEvent,
     ChunkT,
     ClientT,
     GenAIRequestAttributes,
     GenAIResponseAttributes,
     KwargsT,
-    MessageEvent,
     MethodWrapper,
     P,
     ResponseT,
@@ -118,11 +116,8 @@ class BaseInstrumentor(Generic[ClientT, KwargsT, ResponseT, ChunkT], ABC):
             kwargs: dict[str, Any],
         ) -> ResponseT:
             provider_kwargs = cast(KwargsT, kwargs)
-            request_attributes = self._get_request_attributes(provider_kwargs, client)
+            request_attributes = self._process_request(provider_kwargs, client)
             with self._span(request_attributes) as span:
-                if span.is_recording():
-                    for event in self._process_messages(provider_kwargs):
-                        span.add_event(**event.dump())
                 try:
                     response = wrapped(*args, **kwargs)
                     if isinstance(response, Stream):
@@ -153,11 +148,7 @@ class BaseInstrumentor(Generic[ClientT, KwargsT, ResponseT, ChunkT], ABC):
 
                         return cast(ResponseT, async_stream_context_manager())
                     if span.is_recording():
-                        choice_events, response_attributes = self._process_response(
-                            response
-                        )
-                        for event in choice_events:
-                            span.add_event(**event.dump())
+                        response_attributes = self._process_response(response)
                         span.set_attributes(response_attributes.dump())
                     span.end()
                     return response
@@ -185,11 +176,8 @@ class BaseInstrumentor(Generic[ClientT, KwargsT, ResponseT, ChunkT], ABC):
             kwargs: dict[str, Any],
         ) -> ResponseT:
             provider_kwargs = cast(KwargsT, kwargs)
-            request_attributes = self._get_request_attributes(provider_kwargs, client)
+            request_attributes = self._process_request(provider_kwargs, client)
             with self._span(request_attributes) as span:
-                if span.is_recording():
-                    for event in self._process_messages(provider_kwargs):
-                        span.add_event(**event.dump())
                 try:
                     response = await wrapped(*args, **kwargs)
                     if isinstance(response, AsyncStream):
@@ -198,11 +186,7 @@ class BaseInstrumentor(Generic[ClientT, KwargsT, ResponseT, ChunkT], ABC):
                         )
                         return cast(ResponseT, wrapped_async_stream)
                     if span.is_recording():
-                        choice_events, response_attributes = self._process_response(
-                            response
-                        )
-                        for event in choice_events:
-                            span.add_event(**event.dump())
+                        response_attributes = self._process_response(response)
                         span.set_attributes(response_attributes.dump())
                     span.end()
                     return response
@@ -219,7 +203,7 @@ class BaseInstrumentor(Generic[ClientT, KwargsT, ResponseT, ChunkT], ABC):
 
     @staticmethod
     @abstractmethod
-    def _get_request_attributes(
+    def _process_request(
         kwargs: KwargsT,
         client: ClientT,
     ) -> GenAIRequestAttributes:
@@ -228,18 +212,10 @@ class BaseInstrumentor(Generic[ClientT, KwargsT, ResponseT, ChunkT], ABC):
 
     @staticmethod
     @abstractmethod
-    def _process_messages(
-        kwargs: KwargsT,
-    ) -> list[MessageEvent]:
-        """Returns standardized message events from provider kwargs."""
-        raise NotImplementedError
-
-    @staticmethod
-    @abstractmethod
     def _process_response(
         response: ResponseT,
-    ) -> tuple[list[ChoiceEvent], GenAIResponseAttributes]:
-        """Returns choice events and response attributes from provider response."""
+    ) -> GenAIResponseAttributes:
+        """Returns response attributes with output messages from provider response."""
         raise NotImplementedError
 
     @staticmethod
