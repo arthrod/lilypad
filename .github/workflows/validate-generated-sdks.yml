@@ -3,7 +3,7 @@ name: SDK Generation Validation
 on:
   pull_request:
     paths:
-      - 'worker/'
+      - 'app/worker/'
       - 'sdks/fern/'
       - '.github/workflows/sdk-generation.yml'
   push:
@@ -49,6 +49,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Create .dev.vars file
+        working-directory: app
         run: |
           cat > .dev.vars << EOF
           DATABASE_URL=${{ env.DATABASE_URL }}

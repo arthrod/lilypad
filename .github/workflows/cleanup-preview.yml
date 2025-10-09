@@ -33,6 +33,9 @@ jobs:
   deploy-staging-on-merge:
     if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app/
     steps:
       - uses: actions/checkout@v4
 

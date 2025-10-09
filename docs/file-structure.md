@@ -1,24 +1,71 @@
 # File Structure
 
-This document outlines the codebase structure for the Lilypad application, a full-stack React app deployed on Cloudflare Workers.
+This document outlines the codebase structure for the Lilypad monorepo, which contains both the full-stack application and client SDKs.
 
 ## Overview
 
 ```text
 lilypad/
+├── app/             # Full-stack Lilypad application
+├── sdks/            # Client SDKs for different languages
+├── scripts/         # Build and utility scripts (used across workspaces)
+├── docs/            # Monorepo documentation
+├── .github/         # GitHub Actions workflows
+└── [config files]   # Monorepo-level configuration
+```
+
+## Monorepo Structure with Bun Workspaces
+
+Lilypad uses **Bun workspaces** to manage multiple packages in a single repository. This provides several key benefits:
+
+### Benefits of Bun Workspaces
+
+1. **Unified Dependency Management**: All packages share a single `bun.lock` file at the root, ensuring consistent dependency versions across the monorepo and faster installs through deduplication.
+
+2. **Simplified Script Orchestration**: The root `package.json` provides convenient passthrough commands to run scripts in any workspace (e.g., `bun run dev` runs the app, `bun run test:python-sdk` tests the Python SDK).
+
+3. **Efficient Development Workflow**: Install dependencies once at the root with `bun install`, and all workspaces are automatically linked and ready to use.
+
+4. **Isolation with Integration**: Each workspace (`app/`, `sdks/typescript/`) has its own `package.json` and can be developed independently, while still benefiting from shared tooling and infrastructure.
+
+5. **Easier CI/CD**: GitHub Actions can detect changes in specific workspaces and run targeted jobs (e.g., only test the app if app files changed).
+
+### Workspace Configuration
+
+The root `package.json` defines workspaces:
+
+```json
+{
+  "workspaces": ["app", "sdks/typescript"]
+}
+```
+
+Note: The Python SDK (`sdks/python/`) uses its own package manager (`uv`) and is not part of the Bun workspace, but can still be managed through root-level passthrough scripts.
+
+## Application (`app/`)
+
+The full-stack React application deployed on Cloudflare Workers, containing frontend, backend, database utilities, and all app-specific tooling.
+
+```text
+app/
 ├── src/            # Frontend React application
 ├── worker/         # Backend Cloudflare Workers
 ├── db/             # Database configuration
-├── sdks/           # Client SDKs
-├── docs/           # Documentation
 ├── public/         # Static assets
 ├── docker/         # Docker development environment
-├── scripts/        # Build and utility scripts
-├── .github/        # GitHub Actions workflows
-└── [config files]  # Build and deployment configuration
+├── tests/          # Test configuration and utilities
+├── package.json    # App-specific dependencies and scripts
+├── tsconfig.json   # TypeScript configuration
+├── vite.config.ts  # Vite build configuration
+├── vitest.config.ts # Test runner configuration
+├── wrangler.toml   # Cloudflare Workers deployment config
+├── eslint.config.ts # ESLint configuration
+├── drizzle.config.ts # Database ORM configuration
+├── components.json # ShadCN component configuration
+└── index.html      # HTML entry point
 ```
 
-## Frontend (`src/`)
+### Frontend (`app/src/`)
 
 The React single-page application that provides the user interface and client-side functionality.
 
@@ -59,7 +106,7 @@ src/
 - **Tailwind CSS v4**: Utility-first CSS with Vite plugin integration
 - **ShadCN**: Component library built on Tailwind CSS and Radix UI primitives
 
-## Backend (`worker/`)
+### Backend (`app/worker/`)
 
 The serverless backend running on Cloudflare Workers that handles API requests and authentication.
 
@@ -111,7 +158,7 @@ worker/
 - **Cloudflare Workers**: Global edge deployment with automatic scaling
 - **OAuth Integration**: GitHub and Google authentication with production URLs
 
-## Database (`db/`)
+### Database (`app/db/`)
 
 Shared database utilities, schema definitions, and operations used by both frontend and backend.
 
@@ -155,45 +202,7 @@ db/
 - **Migration system**: Version-controlled database schema changes
 - **Vitest**: Test runner with comprehensive test coverage and isolated test environment
 
-## Client SDKs (`sdks/`)
-
-Client SDKs for interacting with the Lilypad API, combining auto-generated and manually written code.
-
-```text
-sdks/
-├── fern/                                     # Fern configuration and OpenAPI specs
-│   ├── fern.config.json                         # Fern CLI configuration
-│   ├── generators.yml                           # SDK generator configuration
-│   ├── openapi.json                             # OpenAPI specification (generated)
-│   └── openapi-overrides.yml                    # SDK method name overrides
-└─── python/                                  # Python SDK
-    ├── src/                                     # All source files
-    │   └── lilypad/                               # The `lilypad-sdk` package (imported as `from lilypad ...`)
-    │       ├── _generated/                          # Generated by Fern (DO NOT MODIFY MANUALLY)
-    │       ├── _internal/                           # Internal utilities
-    │       │   ├── otel/                              # OpenTelemetry instrumentation
-    │       │   │   ├── __init__.py                      # OTel exports
-    │       │   │   ├── _utils.py                        # OTel utilities
-    │       │   │   ├── anthropic.py                     # Anthropic instrumentation
-    │       │   │   ├── base_instrumentor.py             # Base class for shared LLM OTel instrumentation implementation details
-    │       │   │   ├── openai.py                        # OpenAI instrumentation
-    │       │   │   ├── stream_wrappers.py               # Shared utilities for instrumenting streams
-    │       │   │   └── types.py                         # OTel type definitions
-    │       │   ├── errors.py                          # Custom error classes
-    │       │   ├── settings.py                        # SDK settings management
-    │       │   └── utils.py                           # Common internal utilities (e.g. JSON handling)
-    │       └── configuration.py                     # SDK configuration utilities
-    ├── examples/                                # Example usage scripts
-    └── tests/                                   # SDK tests
-```
-
-**Tooling Choices**:
-
-- **Fern**: SDK generation from OpenAPI specification
-- **OpenAPI 3.1**: API specification format
-- **Automatic generation**: CI/CD validation of SDK generation
-
-## Static Assets (`public/`)
+### Static Assets (`app/public/`)
 
 Static files served directly by Cloudflare Workers without processing.
 
@@ -210,7 +219,7 @@ public/
 - **Cloudflare Workers**: Direct static file serving with global CDN
 - **PWA Support**: Progressive web app configuration with manifest.json
 
-## Development Environment (`docker/`)
+### Development Environment (`app/docker/`)
 
 Local development environment with containerized services.
 
@@ -225,16 +234,7 @@ docker/          # All things Docker
 - **Docker Compose**: Local PostgreSQL development environment
 - **ParadeDB**: Enhanced PostgreSQL with full-text search capabilities for local development
 
-## Build Scripts (`scripts/`)
-
-Utility scripts for build and development processes.
-
-```text
-scripts/
-└── lint-staged.ts          # Pre-commit linting configuration
-```
-
-## Tests (`tests/`)
+### Tests (`app/tests/`)
 
 Global test configuration and setup files.
 
@@ -248,6 +248,66 @@ tests/
 └── setup.ts           # Global test setup and configuration
 ```
 
+## Client SDKs (`sdks/`)
+
+Client SDKs for interacting with the Lilypad API, combining auto-generated and manually written code.
+
+```text
+sdks/
+├── fern/                                     # Fern configuration and OpenAPI specs
+│   ├── fern.config.json                         # Fern CLI configuration
+│   ├── generators.yml                           # SDK generator configuration
+│   ├── openapi.json                             # OpenAPI specification (generated)
+│   └── openapi-overrides.yml                    # SDK method name overrides
+├── python/                                   # Python SDK
+│   ├── src/                                     # All source files
+│   │   └── lilypad/                               # The `lilypad-sdk` package (imported as `from lilypad ...`)
+│   │       ├── _generated/                          # Generated by Fern (DO NOT MODIFY MANUALLY)
+│   │       ├── _internal/                           # Internal utilities
+│   │       │   ├── otel/                              # OpenTelemetry instrumentation
+│   │       │   │   ├── __init__.py                      # OTel exports
+│   │       │   │   ├── _utils.py                        # OTel utilities
+│   │       │   │   ├── anthropic.py                     # Anthropic instrumentation
+│   │       │   │   ├── base_instrumentor.py             # Base class for shared LLM OTel instrumentation implementation details
+│   │       │   │   ├── openai.py                        # OpenAI instrumentation
+│   │       │   │   ├── stream_wrappers.py               # Shared utilities for instrumenting streams
+│   │       │   │   └── types.py                         # OTel type definitions
+│   │       │   ├── errors.py                          # Custom error classes
+│   │       │   ├── settings.py                        # SDK settings management
+│   │       │   └── utils.py                           # Common internal utilities (e.g. JSON handling)
+│   │       └── configuration.py                     # SDK configuration utilities
+│   ├── examples/                                # Example usage scripts
+│   ├── tests/                                   # SDK tests
+│   └── pyproject.toml                           # Python package configuration
+└── typescript/                               # TypeScript SDK
+    └── package.json                             # TypeScript SDK configuration
+```
+
+**Tooling Choices**:
+
+- **Fern**: SDK generation from OpenAPI specification
+- **OpenAPI 3.1**: API specification format
+- **Automatic generation**: CI/CD validation of SDK generation
+
+## Build Scripts (`scripts/`)
+
+Utility scripts for build and development processes used across the monorepo.
+
+```text
+scripts/
+├── extract-openapi.sh  # Extract OpenAPI spec from running server
+└── lint-staged.ts      # Pre-commit linting configuration
+```
+
+## Documentation (`docs/`)
+
+Monorepo-wide documentation.
+
+```text
+docs/
+└── file-structure.md  # This file
+```
+
 ## GitHub Actions (`.github/`)
 
 CI/CD workflows and GitHub configuration.
@@ -256,10 +316,10 @@ CI/CD workflows and GitHub configuration.
 .github/
 ├── workflows/               # GitHub Actions workflows
 │   ├── cleanup-preview.yml    # Preview cleanup workflow
-│   ├── deploy.yml             # Production deployment
-│   ├── lint.yml               # Code quality checks
 │   ├── preview-deploy.yml     # Preview deployments
-│   └── test.yml               # Test execution workflow
+│   ├── lint.yml               # Code quality checks
+│   ├── test.yml               # Test execution workflow
+│   └── validate-generated-sdks.yml # SDK generation validation
 └── ISSUE_TEMPLATE/          # Issue templates
     ├── bug-report.yml          # Bug report template
     ├── feature-request.yml     # Feature request template
@@ -272,32 +332,45 @@ CI/CD workflows and GitHub configuration.
 - **GitHub Actions**: Automated CI/CD with Cloudflare Workers deployment
 - **Preview Deployments**: Automated staging environments for pull requests
 - **Code Quality**: Automated linting and type checking on all PRs
+- **Path Filters**: Workflows detect changes in specific workspaces (app vs SDKs) and run targeted jobs
 
 ## Configuration Files
 
-- **`wrangler.toml`**: Cloudflare Workers deployment configuration
-- **`vite.config.ts`**: Build tool configuration with path alias (`@` to project root)
+### Root Configuration (Monorepo-level)
+
+- **`package.json`**: Monorepo workspace configuration with passthrough scripts
+- **`.prettierrc`**: Code formatting configuration (applies to all workspaces)
+- **`.gitignore`**: Git ignore patterns (applies to entire monorepo)
+- **`.prettierignore`**: Prettier ignore patterns
+- **`.husky/pre-commit`**: Git pre-commit hooks
+
+### App Configuration (`app/`)
+
+- **`package.json`**: App-specific dependencies and scripts
+- **`tsconfig.json`**: TypeScript configuration for the app
+- **`vite.config.ts`**: Build tool configuration with path alias (`@` to app root)
 - **`vitest.config.ts`**: Test runner configuration with coverage and setup
-- **`tsconfig.json`**: TypeScript configuration
-- **`eslint.config.ts`**: Code quality rules
+- **`wrangler.toml`**: Cloudflare Workers deployment configuration
+- **`eslint.config.ts`**: Code quality rules for the app
 - **`drizzle.config.ts`**: Database ORM configuration
 - **`components.json`**: ShadCN component configuration
-- **`package.json`**: Dependencies and scripts using Bun runtime
-- **`.prettierrc`**: Code formatting configuration
-- **`.husky/pre-commit`**: Git pre-commit hooks
 
 ## Key Design Decisions
 
-1. **Separation of Concerns**: Frontend (`src/`) and backend (`worker/`) are clearly separated with shared database utilities (`db/`)
+1. **Monorepo with Workspaces**: Using Bun workspaces to manage multiple packages (app, TypeScript SDK) with unified dependency management while maintaining isolation.
 
-2. **Path Aliases**: `@` configured in Vite to point to project root, enabling clean imports like `@/src`, `@/worker`, `@/db`
+2. **App Isolation**: The full-stack application lives in `app/` as a standalone package with all its dependencies, configs, and tooling co-located.
 
-3. **Route Organization**:
-   - Frontend uses file-based routing with TanStack Router
-   - Backend separates API and auth concerns into dedicated modules
+3. **Separation of Concerns**: Within the app, frontend (`src/`), backend (`worker/`), and database (`db/`) are clearly separated.
 
-4. **Asset Handling**: Static assets in `public/` with SPA routing configured in `wrangler.toml`
+4. **Path Aliases**: `@` configured in Vite to point to app root, enabling clean imports like `@/src`, `@/worker`, `@/db` within the app.
 
-5. **Environment-Specific Configuration**: Production OAuth URLs and CORS origins configured for `lilypad.mirascope.com`
+5. **SDK Generation**: SDKs are generated from OpenAPI spec extracted from the running app, ensuring API/SDK consistency.
 
-This structure enables easy development with clear boundaries between frontend, backend, and shared utilities while maintaining deployment simplicity on Cloudflare Workers.
+6. **Passthrough Scripts**: Root `package.json` provides convenient commands that delegate to workspace-specific scripts (e.g., `bun run dev` → `bun --cwd app run dev`).
+
+7. **Language-Specific Tooling**: Python SDK uses `uv` and is not part of the Bun workspace, but is still managed through root-level scripts.
+
+8. **Environment-Specific Configuration**: Production OAuth URLs and CORS origins configured for `lilypad.mirascope.com`.
+
+This structure enables independent development of the app and SDKs while maintaining deployment simplicity and unified tooling through the monorepo workspace setup.

@@ -20,8 +20,8 @@ jobs:
         with:
           filters: |
             app:
-              - '**'
-              - '!sdks/**'
+              - 'app/**'
+              - '.github/workflows/test.yml'
             python-sdk:
               - 'sdks/python/**'
               - '.github/workflows/test.yml'
@@ -32,6 +32,10 @@ jobs:
     if: ${{ needs.changes.outputs.app == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+
+    defaults:
+      run:
+        working-directory: app
 
     services:
       postgres:

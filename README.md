@@ -32,22 +32,48 @@ By using this software, you agree to be bound by the license terms.
 
 ## Development Commands
 
-### Core Development
+### Application Development
 
-- `bun run dev` - Start development server on port 3000
-- `bun run build` - Build for production (runs vite build && tsc)
-- `bun test` - Run tests with vitest (runs once and exits)
-- `bun test:coverage` - Run tests with coverage report (runs once and exits)
-- `bun test:watch` - Run tests in watch mode (continuous)
-- `bun test <pattern>` - Run specific test files matching pattern
-- `bun run deploy` - Deploy to Cloudflare Workers (production)
-- `bun run deploy:staging` - Deploy to staging environment
+- `bun run app:dev` - Start development server on port 3000
+- `bun run app:start` - Start production server locally
+- `bun run app:build` - Build for production
+- `bun run app:build:staging` - Build for staging environment
+- `bun run app:preview` - Preview production build locally
+- `bun run app:deploy` - Deploy to Cloudflare Workers (production)
+- `bun run app:deploy:staging` - Deploy to staging environment
 
-### Code Quality
+### Application Testing
 
-- `bun run typecheck` - Run TypeScript type checking
-- `bun run lint` - Run full linting suite (typecheck + eslint + prettier check)
-- `bun run fix` - Auto-fix formatting and linting issues
+- `bun run app:test` - Run tests with vitest (runs once and exits)
+- `bun run app:test:coverage` - Run tests with coverage report (runs once and exits)
+- `bun run app:test:watch` - Run tests in watch mode (continuous)
+
+### Application Code Quality
+
+- `bun run app:typecheck` - Run TypeScript type checking
+- `bun run app:lint:eslint` - Run ESLint
+- `bun run app:lint:eslint:fix` - Auto-fix ESLint issues
+- `bun run app:format` - Format code with Prettier
+- `bun run app:format:check` - Check code formatting
+- `bun run app:lint` - Run full linting suite (typecheck + eslint + prettier check)
+- `bun run app:fix` - Auto-fix formatting and linting issues
+
+### Python SDK
+
+- `bun run python-sdk:test` - Run Python SDK tests
+- `bun run python-sdk:test:coverage` - Run Python SDK tests with coverage
+- `bun run python-sdk:test:watch` - Run Python SDK tests in watch mode
+- `bun run python-sdk:format` - Format Python code with Ruff
+- `bun run python-sdk:lint` - Run Python SDK linting (format check + ruff + pyright)
+- `bun run python-sdk:lint:fix` - Auto-fix Python linting issues
+- `bun run python-sdk:fix` - Auto-fix and format Python code
+
+### SDK Generation
+
+- `bun run sdks:openapi:extract` - Extract OpenAPI spec from running server
+- `bun run sdks:openapi:extract:auto` - Auto-extract OpenAPI spec (starts server if needed)
+- `bun run sdks:python:generate` - Generate Python SDK from OpenAPI spec
+- `bun run sdks:openapi:validate` - Validate OpenAPI spec hasn't changed
 
 ### Database Management
 
@@ -56,6 +82,12 @@ By using this software, you agree to be bound by the license terms.
 - `bun run db:generate` - Generate migrations from schema changes
 - `bun run db:migrate` - Apply migrations to database
 - `bun run db:studio` - Open Drizzle Studio for database inspection
+
+### CI Commands
+
+- `bun run test:ci` - Run all tests with coverage (app + Python SDK)
+- `bun run lint:ci` - Run all linting checks (codespell + app + Python SDK)
+- `bun run codespell` - Check spelling across the codebase
 
 ## Architecture Overview
 
@@ -107,7 +139,7 @@ This is a full-stack React application deployed on Cloudflare Workers:
 - Database tests use transaction rollback for isolation
 - Test setup configured in `tests/db/setup.ts`
 - Run single test file: `bun test path/to/file.test.ts`
-- Generate coverage report: `bun test:coverage`
+- Generate coverage report: `bun run app:test:coverage`
 
 ## Environment Configuration
 
@@ -151,7 +183,7 @@ For Google and GitHub OAuth, ask William for development credentials. You must c
 
 ## Important Notes
 
-- Always run `bun run lint` before committing to ensure code quality
+- Always run `bun run app:lint` before committing to ensure code quality
 - The application uses React 19 features - ensure compatibility when adding new dependencies
 - Worker routes are prefixed with `/api/*` and `/auth/*` in production
 - Development environment allows localhost CORS, production is restricted to mirascope.com domains
