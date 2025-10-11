@@ -6,7 +6,7 @@ import uuid
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar, Token
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .types import Jsonable
 
@@ -21,22 +21,11 @@ SESSION_CONTEXT: ContextVar[SessionContext | None] = ContextVar(
 class SessionContext:
     """Represents a session context for grouping related traces."""
 
-    id: str | None = None
+    id: str = field(default_factory=lambda: str(uuid.uuid4()))
     """Unique identifier for the session. Auto-generated if not provided."""
 
     attributes: dict[str, Jsonable] | None = None
     """Optional JSON-serializable metadata associated with the session."""
-
-    def __post_init__(self) -> None:
-        """Initialize session context, generating ID if needed.
-
-        Raises:
-            ValueError: If session ID is an empty string or not a string type.
-        """
-        if self.id is None:
-            self.id = str(uuid.uuid4())
-        elif not isinstance(self.id, str) or not self.id:
-            raise ValueError("Session ID must be a non-empty string")
 
 
 @contextmanager
@@ -75,7 +64,10 @@ def session(
             # Session ID: 1
         ```
     """
-    session_ctx = SessionContext(id=id, attributes=attributes)
+    if id is not None:
+        session_ctx = SessionContext(id=id, attributes=attributes)
+    else:
+        session_ctx = SessionContext(attributes=attributes)
     token: Token[SessionContext | None] = SESSION_CONTEXT.set(session_ctx)
     try:
         yield session_ctx

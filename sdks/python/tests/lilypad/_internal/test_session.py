@@ -40,24 +40,6 @@ def test_session_context_auto_generates_id() -> None:
     assert ctx2.id != ctx.id
 
 
-def test_session_context_auto_generates_from_none() -> None:
-    """Auto-generate session ID when explicitly set to None."""
-    ctx = SessionContext(id=None)
-    assert ctx.id is not None
-    assert isinstance(ctx.id, str)
-    assert len(ctx.id) > 0
-
-
-def test_session_context_validates_id() -> None:
-    """Reject empty or invalid session ID."""
-    with pytest.raises(ValueError, match="non-empty string"):
-        SessionContext(id="")
-
-    kwargs_dict: dict = {"id": 123}
-    with pytest.raises(ValueError, match="non-empty string"):
-        SessionContext(**kwargs_dict)
-
-
 def test_session_context_manager() -> None:
     """Set and restore session context."""
     with lilypad.session(id="session-1"):
@@ -198,12 +180,6 @@ def test_session_with_attributes() -> None:
         assert ctx is not None
         assert ctx.id == "attr-session"
         assert ctx.attributes == attrs
-
-
-def test_session_invalid_id() -> None:
-    """Reject invalid session ID in context manager."""
-    with pytest.raises(ValueError, match="non-empty string"), lilypad.session(id=""):
-        pass
 
 
 def test_current_session_without_context() -> None:

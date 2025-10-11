@@ -126,7 +126,7 @@ class ContextPropagator:
             )
 
         session_ctx = current_session()
-        if session_ctx is not None and session_ctx.id is not None:
+        if session_ctx is not None:
             carrier[SESSION_HEADER_NAME] = session_ctx.id
 
 

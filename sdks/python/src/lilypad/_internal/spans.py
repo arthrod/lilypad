@@ -64,7 +64,7 @@ class Span:
             self._span.set_attribute("lilypad.type", "trace")
 
             session_ctx = current_session()
-            if session_ctx is not None and session_ctx.id is not None:
+            if session_ctx is not None:
                 self._span.set_attribute("lilypad.session.id", session_ctx.id)
                 if session_ctx.attributes is not None:
                     self._span.set_attribute(
