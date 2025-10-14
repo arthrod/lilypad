@@ -1,19 +1,9 @@
-import { type ErrorResponse } from '@/worker/api/organizations/schemas';
+import type {
+  CreateOrganizationRequest,
+  CreateOrganizationResponse,
+} from '@/worker/api/organizations/schemas';
+import type { ErrorResponse } from '@/worker/api/shared/schemas';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-
-interface CreateOrganizationRequest {
-  name: string;
-}
-
-interface CreateOrganizationResponse {
-  success: boolean;
-  organization?: {
-    id: string;
-    name: string;
-    role: string;
-  };
-  error?: string;
-}
 
 async function createOrganization(
   name: string

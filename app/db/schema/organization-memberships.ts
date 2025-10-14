@@ -9,6 +9,7 @@ export const roleEnum = pgEnum('role', [
   'DEVELOPER',
   'ANNOTATOR',
 ]);
+export const ROLE_VALUES = roleEnum.enumValues;
 
 export const organizationMemberships = pgTable(
   'organization_memberships',

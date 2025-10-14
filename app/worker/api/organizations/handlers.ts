@@ -10,7 +10,12 @@ import type { User } from '@/db/schema';
 import type { Database } from '@/db/types';
 import type { Environment } from '@/worker/environment';
 import type { Context } from 'hono';
-import type { CreateOrganizationRequest } from './schemas';
+import type { ErrorResponse } from '../shared/schemas';
+import type {
+  CreateOrganizationRequest,
+  CreateOrganizationResponse,
+  ListOrganizationsResponse,
+} from './schemas';
 
 export async function handleCreateOrganization(
   c: Context<{
@@ -20,7 +25,7 @@ export async function handleCreateOrganization(
       user: User;
     };
   }>
-) {
+): Promise<Response> {
   try {
     const user = c.get('user');
     const db = c.get('db');
@@ -28,25 +33,21 @@ export async function handleCreateOrganization(
 
     // Validate organization name is provided
     if (!body.name || body.name.trim().length === 0) {
-      return c.json(
-        {
-          success: false,
-          error: 'Organization name is required',
-        },
-        400
-      );
+      const errorResponse: ErrorResponse = {
+        success: false,
+        error: 'Organization name is required',
+      };
+      return c.json(errorResponse, 400);
     }
 
     // Check if organization name already exists
     const existing = await getOrganizationByName(db, body.name);
     if (existing) {
-      return c.json(
-        {
-          success: false,
-          error: 'An organization with this name already exists',
-        },
-        400
-      );
+      const errorResponse: ErrorResponse = {
+        success: false,
+        error: 'An organization with this name already exists',
+      };
+      return c.json(errorResponse, 400);
     }
 
     // Create the organization
@@ -56,23 +57,23 @@ export async function handleCreateOrganization(
       user.id
     );
 
-    return c.json({
+    const response: CreateOrganizationResponse = {
       success: true,
       organization: {
         id: organization.id,
         name: organization.name,
+        supportServices: organization.supportServices,
         role: membership.role,
       },
-    });
+    };
+    return c.json(response);
   } catch (error) {
     console.error('Error creating organization:', error);
-    return c.json(
-      {
-        success: false,
-        error: 'Internal server error',
-      },
-      500
-    );
+    const errorResponse: ErrorResponse = {
+      success: false,
+      error: 'Internal server error',
+    };
+    return c.json(errorResponse, 500);
   }
 }
 
@@ -84,30 +85,25 @@ export async function handleListOrganizations(
       user: User;
     };
   }>
-) {
+): Promise<Response> {
   try {
     const user = c.get('user');
     const db = c.get('db');
 
     const organizations = await getUserOrganizations(db, user.id);
 
-    return c.json({
+    const response: ListOrganizationsResponse = {
       success: true,
-      organizations: organizations.map((org) => ({
-        id: org.id,
-        name: org.name,
-        role: org.role,
-      })),
-    });
+      organizations,
+    };
+    return c.json(response);
   } catch (error) {
     console.error('Error listing organizations:', error);
-    return c.json(
-      {
-        success: false,
-        error: 'Internal server error',
-      },
-      500
-    );
+    const errorResponse: ErrorResponse = {
+      success: false,
+      error: 'Internal server error',
+    };
+    return c.json(errorResponse, 500);
   }
 }
 
@@ -119,7 +115,7 @@ export async function handleDeleteOrganization(
       user: User;
     };
   }>
-) {
+): Promise<Response> {
   try {
     const db = c.get('db');
     const user = c.get('user');
@@ -127,13 +123,11 @@ export async function handleDeleteOrganization(
 
     const organization = await getOrganizationById(db, organizationId);
     if (!organization) {
-      return c.json(
-        {
-          success: false,
-          error: 'Organization not found',
-        },
-        404
-      );
+      const errorResponse: ErrorResponse = {
+        success: false,
+        error: 'Organization not found',
+      };
+      return c.json(errorResponse, 404);
     }
 
     const membership = await getUserOrganizationMembership(
@@ -168,12 +162,10 @@ export async function handleDeleteOrganization(
     });
   } catch (error) {
     console.error('Error deleting organization:', error);
-    return c.json(
-      {
-        success: false,
-        error: 'Internal server error',
-      },
-      500
-    );
+    const errorResponse: ErrorResponse = {
+      success: false,
+      error: 'Internal server error',
+    };
+    return c.json(errorResponse, 500);
   }
 }
