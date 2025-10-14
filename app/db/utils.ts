@@ -2,30 +2,13 @@ import { neon } from '@neondatabase/serverless';
 import {
   drizzle as drizzleNeon,
   type NeonHttpDatabase,
-  type NeonHttpQueryResult,
 } from 'drizzle-orm/neon-http';
 import {
-  drizzle as drizzlePostgres,
-  type PostgresJsDatabase,
-} from 'drizzle-orm/postgres-js';
-import postgres from 'postgres';
+  drizzle as drizzleNodePg,
+  type NodePgDatabase,
+} from 'drizzle-orm/node-postgres';
+import { Pool } from 'pg';
 import { type Database } from './types';
-
-export function getDeletedRowCount(
-  result: NeonHttpQueryResult<never> | postgres.RowList<never[]>
-): number {
-  if (typeof result === 'object' && result !== null) {
-    // PostgresJS returns { count: number }
-    if ('count' in result && typeof result.count === 'number') {
-      return result.count;
-    }
-    // Neon HTTP may return { rowCount: number } or similar
-    if ('rowCount' in result && typeof result.rowCount === 'number') {
-      return result.rowCount;
-    }
-  }
-  throw new Error(`Unknown result type: ${typeof result}`);
-}
 
 export function createNeonDbConnection(databaseUrl: string): NeonHttpDatabase {
   const sql = neon(databaseUrl);
@@ -34,9 +17,9 @@ export function createNeonDbConnection(databaseUrl: string): NeonHttpDatabase {
 
 export function createPostgresDbConnection(
   databaseUrl: string
-): PostgresJsDatabase {
-  const queryClient = postgres(databaseUrl);
-  return drizzlePostgres(queryClient);
+): NodePgDatabase {
+  const pool = new Pool({ connectionString: databaseUrl });
+  return drizzleNodePg(pool);
 }
 
 export function createDbConnection(databaseUrl: string): Database {
