@@ -8,70 +8,70 @@
 // You should NOT make any changes in this file as it will be overwritten.
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
-import { Route as rootRouteImport } from './routes/__root'
-import { Route as CreateOrganizationRouteImport } from './routes/create-organization'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as rootRouteImport } from './routes/__root';
+import { Route as CreateOrganizationRouteImport } from './routes/create-organization';
+import { Route as IndexRouteImport } from './routes/index';
 
 const CreateOrganizationRoute = CreateOrganizationRouteImport.update({
   id: '/create-organization',
   path: '/create-organization',
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any);
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
-  '/create-organization': typeof CreateOrganizationRoute
+  '/': typeof IndexRoute;
+  '/create-organization': typeof CreateOrganizationRoute;
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
-  '/create-organization': typeof CreateOrganizationRoute
+  '/': typeof IndexRoute;
+  '/create-organization': typeof CreateOrganizationRoute;
 }
 export interface FileRoutesById {
-  __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
-  '/create-organization': typeof CreateOrganizationRoute
+  __root__: typeof rootRouteImport;
+  '/': typeof IndexRoute;
+  '/create-organization': typeof CreateOrganizationRoute;
 }
 export interface FileRouteTypes {
-  fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/create-organization'
-  fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/create-organization'
-  id: '__root__' | '/' | '/create-organization'
-  fileRoutesById: FileRoutesById
+  fileRoutesByFullPath: FileRoutesByFullPath;
+  fullPaths: '/' | '/create-organization';
+  fileRoutesByTo: FileRoutesByTo;
+  to: '/' | '/create-organization';
+  id: '__root__' | '/' | '/create-organization';
+  fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
-  CreateOrganizationRoute: typeof CreateOrganizationRoute
+  IndexRoute: typeof IndexRoute;
+  CreateOrganizationRoute: typeof CreateOrganizationRoute;
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
     '/create-organization': {
-      id: '/create-organization'
-      path: '/create-organization'
-      fullPath: '/create-organization'
-      preLoaderRoute: typeof CreateOrganizationRouteImport
-      parentRoute: typeof rootRouteImport
-    }
+      id: '/create-organization';
+      path: '/create-organization';
+      fullPath: '/create-organization';
+      preLoaderRoute: typeof CreateOrganizationRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
+      id: '/';
+      path: '/';
+      fullPath: '/';
+      preLoaderRoute: typeof IndexRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CreateOrganizationRoute: CreateOrganizationRoute,
-}
+};
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
-  ._addFileTypes<FileRouteTypes>()
+  ._addFileTypes<FileRouteTypes>();

@@ -21,7 +21,8 @@ export default defineConfig({
         '**/index.ts',
         '**/schemas.ts',
         'db/schema',
-        'worker/api', // excluding while we work on migrating to OpenAPI + 100% coverage
+        'worker/api/functions', // excluding until we implement functions beyond dummy endpoints
+        'worker/api/traces', // excluding until we implement traces beyond dummy endpoints
         'worker/auth', // excluding while we work on migrating to OpenAPI + 100% coverage
         ...coverageConfigDefaults.exclude,
       ],
