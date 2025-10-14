@@ -1,4 +1,5 @@
 import * as dotenv from 'dotenv';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Client } from 'pg';
 import { afterEach, beforeEach } from 'vitest';
@@ -13,15 +14,49 @@ if (process.env.TEST_DATABASE_URL === undefined) {
 
 const client = new Client({ connectionString: process.env.TEST_DATABASE_URL });
 await client.connect();
-export const db = drizzle(client);
+const baseDb = drizzle(client);
+
+class TestCleanupRollback extends Error {
+  constructor() {
+    super('TEST_CLEANUP_ROLLBACK');
+    this.name = 'TestCleanupRollback';
+  }
+}
+
+let testDb: NodePgDatabase;
+let endTransaction: () => void;
 
 beforeEach(async () => {
-  await client.query('BEGIN');
+  let txReady: () => void;
+  const txReadyPromise = new Promise<void>((resolve) => {
+    txReady = resolve;
+  });
+
+  baseDb
+    .transaction(async (tx) => {
+      testDb = tx;
+      txReady();
+
+      await new Promise<void>((resolve) => {
+        endTransaction = resolve;
+      });
+
+      throw new TestCleanupRollback();
+    })
+    .catch((error) => {
+      if (!(error instanceof TestCleanupRollback)) {
+        throw error;
+      }
+    });
+
+  await txReadyPromise;
 });
 
-afterEach(async () => {
-  await client.query('ROLLBACK');
+afterEach(() => {
+  endTransaction();
 });
+
+export { testDb as db };
 
 export const baseUser = {
   email: 'frog@example.com',

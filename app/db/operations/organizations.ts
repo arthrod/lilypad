@@ -14,13 +14,13 @@ export async function createOrganization(
   organizationInfo: Omit<NewOrganization, 'id' | 'createdAt' | 'updatedAt'>,
   userId: string
 ): Promise<{ organization: Organization; membership: OrganizationMembership }> {
-  try {
-    const [organization] = await db
+  return await db.transaction(async (tx) => {
+    const [organization] = await tx
       .insert(organizations)
       .values(organizationInfo)
       .returning();
 
-    const [membership] = await db
+    const [membership] = await tx
       .insert(organizationMemberships)
       .values({
         userId,
@@ -30,10 +30,7 @@ export async function createOrganization(
       .returning();
 
     return { organization, membership };
-  } catch (error) {
-    console.error('Error creating organization:', error);
-    throw error;
-  }
+  });
 }
 
 export async function getOrganizationByName(
@@ -106,15 +103,12 @@ export async function deleteOrganization(
   db: Database,
   organizationId: string
 ): Promise<void> {
-  try {
+  await db.transaction(async (tx) => {
     // Delete organization memberships first (foreign key constraint)
-    await db
+    await tx
       .delete(organizationMemberships)
       .where(eq(organizationMemberships.organizationId, organizationId));
 
-    await db.delete(organizations).where(eq(organizations.id, organizationId));
-  } catch (error) {
-    console.error('Error deleting organization:', error);
-    throw error;
-  }
+    await tx.delete(organizations).where(eq(organizations.id, organizationId));
+  });
 }
