@@ -414,16 +414,35 @@ def instrument_openai(
     instrumentor = _OpenAIInstrumentor()
 
     if isinstance(client, OpenAI | AzureOpenAI):
-        instrumentor.instrument_generate(client.chat.completions.create)
-        instrumentor.instrument_generate(client.chat.completions.parse)
+        instrumentor.instrument_generate(client.chat.completions.create, client)
+        instrumentor.instrument_generate(client.chat.completions.parse, client)
         # NOTE: we don't actually need to instrument `.stream` as it uses `.create` with
         # `stream=True` under the hood, which we've already instrumented
         # instrumentor.instrument_generate(client.chat.completions.stream)
     else:
-        instrumentor.instrument_async_generate(client.chat.completions.create)
-        instrumentor.instrument_async_generate(client.chat.completions.parse)
+        instrumentor.instrument_async_generate(client.chat.completions.create, client)
+        instrumentor.instrument_async_generate(client.chat.completions.parse, client)
         # NOTE: we don't actually need to instrument `.stream` as it uses `.create` with
         # `stream=True` under the hood, which we've already instrumented
         # instrumentor.instrument_generate(client.chat.completions.stream)
 
     _utils.mark_client_as_instrumented(client)
+
+
+def uninstrument_openai(
+    client: OpenAIClient,
+) -> None:
+    """Removes instrumentation from an OpenAI client.
+
+    This function restores the client's original methods and clears instrumentation flags.
+    It is safe to call on non-instrumented clients (no-op).
+
+    Args:
+        client: The OpenAI client instance to uninstrument
+    """
+    if not _utils.client_is_already_instrumented(client):
+        return
+
+    instrumentor = _OpenAIInstrumentor()
+    instrumentor._unwrap_methods(client)
+    _utils.unmark_client_as_instrumented(client)

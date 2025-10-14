@@ -68,3 +68,13 @@ def serialize_attribute_value(value: Any) -> AttributeValue | None:
 
     # Any other type - serialize as JSON string
     return json_dumps(value)
+
+
+def unmark_client_as_instrumented(client: Any) -> None:
+    """Removes the instrumentation flag from a client.
+
+    Args:
+        client: The client instance to unmark
+    """
+    delattr(client, "__lilypad_instrumented_client__")
+    logger.debug(f"{type(client).__name__} instrumentation flag removed")

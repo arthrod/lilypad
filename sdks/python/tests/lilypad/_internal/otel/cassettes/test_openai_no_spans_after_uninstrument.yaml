@@ -1,0 +1,161 @@
+interactions:
+- request:
+    body: '{"messages":[{"role":"user","content":"Hello"}],"model":"gpt-4o-mini"}'
+    headers:
+      content-length:
+      - '70'
+      content-type:
+      - application/json
+      x-stainless-async:
+      - 'false'
+      x-stainless-lang:
+      - python
+      x-stainless-package-version:
+      - 1.98.0
+      x-stainless-read-timeout:
+      - '600'
+      x-stainless-retry-count:
+      - '0'
+      x-stainless-runtime:
+      - CPython
+    method: POST
+    uri: https://api.openai.com/v1/chat/completions
+  response:
+    body:
+      string: !!binary |
+        H4sIAAAAAAAAAwAAAP//jJJBb9swDIXv/hWczvHgpI6T5jIMvbToqdiwy1AYikQ72mRRkOSkWZH/
+        PkhOY3drgV584Mf3/EjxOQNgSrINMLHjQXRW5zcPP9bY77eHYv1Ufb/bluS+7lf4reT3hz9sFhW0
+        /YUivKg+C+qsxqDIDFg45AGj63xVFeXVYlEVCXQkUUdZa0NeUt4po/JFsSjzYpXP12f1jpRAzzbw
+        MwMAeE7fmNNIfGIbSF6p0qH3vEW2uTQBMEc6Vhj3XvnATWCzEQoyAU2Kfota0ye4pQMIbuAOBgEc
+        qYdAkh+/TIUOm97zGN70Wk8AN4YCj8OnyI9ncrqE1NRaR1v/j5Q1yii/qx1yTyYG8oEsS/SUATym
+        ZfSv5mPWUWdDHeg3pt+tBzc2vsDIrs8sUOB6LM9Xsze8aomBK+0nq2SCix3KUTnunfdS0QRkk4n/
+        z/KW9zC1Mu1H7EcgBNqAsrYOpRKv5x3bHMbzfK/tsuEUmHl0eyWwDgpdfAWJDe/1cDTMH33Arm6U
+        adFZp4bLaWy9rAreVLhcXrPslP0FAAD//wMARGTmykcDAAA=
+    headers:
+      Connection:
+      - keep-alive
+      Content-Encoding:
+      - gzip
+      Content-Type:
+      - application/json
+      Date:
+      - Tue, 14 Oct 2025 08:57:40 GMT
+      Server:
+      - cloudflare
+      Strict-Transport-Security:
+      - max-age=31536000; includeSubDomains; preload
+      Transfer-Encoding:
+      - chunked
+      X-Content-Type-Options:
+      - nosniff
+      access-control-expose-headers:
+      - X-Request-ID
+      alt-svc:
+      - h3=":443"; ma=86400
+      cf-cache-status:
+      - DYNAMIC
+      openai-processing-ms:
+      - '369'
+      openai-version:
+      - '2020-10-01'
+      x-envoy-upstream-service-time:
+      - '619'
+      x-openai-proxy-wasm:
+      - v0.1
+      x-ratelimit-limit-requests:
+      - '5000'
+      x-ratelimit-limit-tokens:
+      - '4000000'
+      x-ratelimit-remaining-requests:
+      - '4999'
+      x-ratelimit-remaining-tokens:
+      - '3999995'
+      x-ratelimit-reset-requests:
+      - 12ms
+      x-ratelimit-reset-tokens:
+      - 0s
+    status:
+      code: 200
+      message: OK
+- request:
+    body: '{"messages":[{"role":"user","content":"Hello again"}],"model":"gpt-4o-mini"}'
+    headers:
+      content-length:
+      - '76'
+      content-type:
+      - application/json
+      cookie:
+      - __cf_bm=PoCkxFCm4sUEs1wIDVYSirspgzycBbW1xDKKHnnQl30-1760432260-1.0.1.1-bl43ELQnakG390Fx..GWtS42DtaspV.LdZT1ydHXivMoIdHWaItdyFSIa6SNKotS_5G56GHIyyw_c3yifbpXAnfWOum2ivrIMgYAxaKksSI;
+        _cfuvid=CYEUCgXl9xwBXaKaopqW2KH51GB1lSyUBlYsrUcbCHI-1760432260719-0.0.1.1-604800000
+      x-stainless-async:
+      - 'false'
+      x-stainless-lang:
+      - python
+      x-stainless-package-version:
+      - 1.98.0
+      x-stainless-read-timeout:
+      - '600'
+      x-stainless-retry-count:
+      - '0'
+      x-stainless-runtime:
+      - CPython
+    method: POST
+    uri: https://api.openai.com/v1/chat/completions
+  response:
+    body:
+      string: !!binary |
+        H4sIAAAAAAAAAwAAAP//jFJNb9swDL37V7A6x4PtJWmTyw67dJeuG4buC4WhSLStRRY1id4WFPnv
+        g+00drcO2EUHPr6n90g+JADCaLEFoRrJqvU2ff3u7qrC25vsy+b9p8/49vvyw6rZ3MT8cLu/E4ue
+        QbtvqPiR9UJR6y2yITfCKqBk7FXzy3W2fFkU63wAWtJoe1rtOV1S2hpn0iIrlml2meZXJ3ZDRmEU
+        W/iaAAA8DG/v02n8JbaQLR4rLcYoaxTbcxOACGT7ipAxmsjSsVhMoCLH6Abr12gtXcBHtIpahJ1U
+        +wu4pp+gpIM3MNLhQB0waXl4NZcJWHVR9lFcZ+0MkM4Ry34UQ4D7E3I8W7ZU+0C7+AdVVMaZ2JQB
+        ZSTX24tMXgzoMQG4H0bTPUkrfKDWc8m0x+G7zagmpn1MWF6cQCaWdqoX+eIZsVIjS2PjbLJCSdWg
+        npjTGmSnDc2AZBb5bzPPaY+xjav/R34ClELPqEsfUBv1NPDUFrC/1n+1nUc8GBYRww+jsGSDoV+D
+        xkp2drwhEQ+RsS0r42oMPpjxkCpfrtaZrNa4Wm1Eckx+AwAA//8DAPOh9mpWAwAA
+    headers:
+      Connection:
+      - keep-alive
+      Content-Encoding:
+      - gzip
+      Content-Type:
+      - application/json
+      Date:
+      - Tue, 14 Oct 2025 08:57:42 GMT
+      Server:
+      - cloudflare
+      Strict-Transport-Security:
+      - max-age=31536000; includeSubDomains; preload
+      Transfer-Encoding:
+      - chunked
+      X-Content-Type-Options:
+      - nosniff
+      access-control-expose-headers:
+      - X-Request-ID
+      alt-svc:
+      - h3=":443"; ma=86400
+      cf-cache-status:
+      - DYNAMIC
+      openai-processing-ms:
+      - '386'
+      openai-version:
+      - '2020-10-01'
+      x-envoy-upstream-service-time:
+      - '783'
+      x-openai-proxy-wasm:
+      - v0.1
+      x-ratelimit-limit-requests:
+      - '5000'
+      x-ratelimit-limit-tokens:
+      - '4000000'
+      x-ratelimit-remaining-requests:
+      - '4999'
+      x-ratelimit-remaining-tokens:
+      - '3999995'
+      x-ratelimit-reset-requests:
+      - 12ms
+      x-ratelimit-reset-tokens:
+      - 0s
+    status:
+      code: 200
+      message: OK
+version: 1

@@ -26,9 +26,11 @@ from ._internal.versioning import version
 
 with suppress(ImportError):
     from ._internal.otel import instrument_openai
+    from ._internal.otel import uninstrument_openai
 
 with suppress(ImportError):
     from ._internal.otel import instrument_anthropic
+    from ._internal.otel import uninstrument_anthropic
 
 with suppress(ImportError):
     from ._internal.otel.http import instrument_requests
@@ -68,7 +70,9 @@ __all__ = [
     "span",
     "trace",
     "uninstrument_aiohttp",
+    "uninstrument_anthropic",
     "uninstrument_httpx",
+    "uninstrument_openai",
     "uninstrument_requests",
     "uninstrument_urllib3",
     "version",

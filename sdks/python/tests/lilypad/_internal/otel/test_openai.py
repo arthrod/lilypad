@@ -12,9 +12,14 @@ from openai import (
 from openai.types.chat import ChatCompletion
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from pydantic import BaseModel
+from wrapt import FunctionWrapper
 
 from lilypad._internal.otel._utils import client_is_already_instrumented
-from lilypad._internal.otel.openai import instrument_openai
+from lilypad._internal.otel.openai import (
+    _OpenAIInstrumentor,
+    instrument_openai,
+    uninstrument_openai,
+)
 
 from .test_utils import (
     extract_span_data,
@@ -1030,3 +1035,145 @@ def test_openai_assistant_with_refusal_in_history(
             },
         ]
     )
+
+
+def test_openai_uninstrument_restores_original_methods() -> None:
+    """Test that uninstrumentation restores original methods by checking wrapped state."""
+
+    client = OpenAI(api_key="test")
+
+    assert not isinstance(client.chat.completions.create, FunctionWrapper)
+    assert not isinstance(client.chat.completions.parse, FunctionWrapper)
+
+    instrument_openai(client)
+    assert client_is_already_instrumented(client)
+    assert isinstance(client.chat.completions.create, FunctionWrapper)
+    assert isinstance(client.chat.completions.parse, FunctionWrapper)
+
+    uninstrument_openai(client)
+    assert not client_is_already_instrumented(client)
+    assert not isinstance(client.chat.completions.create, FunctionWrapper)
+    assert not isinstance(client.chat.completions.parse, FunctionWrapper)
+
+
+def test_openai_uninstrument_cleans_up_registry() -> None:
+    """Test that uninstrumentation cleans up the wrapped methods registry."""
+    client = OpenAI(api_key="test")
+
+    assert not hasattr(client, "__lilypad_wrapped_methods__")
+
+    instrument_openai(client)
+    assert hasattr(client, "__lilypad_wrapped_methods__")
+
+    uninstrument_openai(client)
+    assert not hasattr(client, "__lilypad_wrapped_methods__")
+
+
+def test_openai_uninstrument_idempotent() -> None:
+    """Test that repeated uninstrumentation is idempotent (no-op)."""
+    client = OpenAI(api_key="test")
+
+    instrument_openai(client)
+    original_after_instrument = client.chat.completions.create
+
+    uninstrument_openai(client)
+    first_uninstrument = client.chat.completions.create
+
+    uninstrument_openai(client)
+    second_uninstrument = client.chat.completions.create
+
+    assert first_uninstrument is second_uninstrument
+    assert first_uninstrument is not original_after_instrument
+
+
+def test_openai_reinstrument_after_uninstrument() -> None:
+    """Test that a client can be re-instrumented after uninstrumentation."""
+
+    client = OpenAI(api_key="test")
+
+    assert not isinstance(client.chat.completions.create, FunctionWrapper)
+
+    instrument_openai(client)
+    assert isinstance(client.chat.completions.create, FunctionWrapper)
+    assert client_is_already_instrumented(client)
+
+    uninstrument_openai(client)
+    assert not isinstance(client.chat.completions.create, FunctionWrapper)
+    assert not client_is_already_instrumented(client)
+
+    instrument_openai(client)
+    assert isinstance(client.chat.completions.create, FunctionWrapper)
+    assert client_is_already_instrumented(client)
+
+
+def test_openai_uninstrument_on_non_instrumented_client() -> None:
+    """Test that uninstrumentation is safe on non-instrumented clients."""
+
+    client = OpenAI(api_key="test")
+
+    assert not isinstance(client.chat.completions.create, FunctionWrapper)
+
+    uninstrument_openai(client)
+
+    assert not isinstance(client.chat.completions.create, FunctionWrapper)
+    assert not client_is_already_instrumented(client)
+
+
+def test_openai_unwrap_methods_on_non_wrapped_client() -> None:
+    """Test that _unwrap_methods handles clients without wrapped methods gracefully."""
+    client = OpenAI(api_key="test")
+    instrumentor = _OpenAIInstrumentor()
+
+    instrumentor._unwrap_methods(client)
+
+    assert not hasattr(client, "__lilypad_wrapped_methods__")
+    assert not isinstance(client.chat.completions.create, FunctionWrapper)
+
+
+@pytest.mark.asyncio
+async def test_async_openai_uninstrument_restores_original_methods() -> None:
+    """Test that uninstrumentation restores original methods for async client."""
+
+    client = AsyncOpenAI(api_key="test")
+
+    assert not isinstance(client.chat.completions.create, FunctionWrapper)
+    assert not isinstance(client.chat.completions.parse, FunctionWrapper)
+
+    instrument_openai(client)
+    assert client_is_already_instrumented(client)
+    assert isinstance(client.chat.completions.create, FunctionWrapper)
+    assert isinstance(client.chat.completions.parse, FunctionWrapper)
+
+    uninstrument_openai(client)
+    assert not client_is_already_instrumented(client)
+    assert not isinstance(client.chat.completions.create, FunctionWrapper)
+    assert not isinstance(client.chat.completions.parse, FunctionWrapper)
+
+
+@pytest.mark.vcr()
+def test_openai_no_spans_after_uninstrument(
+    span_exporter: InMemorySpanExporter, openai_api_key: str
+) -> None:
+    """Test that uninstrumented client does not create spans."""
+    client = OpenAI(api_key=openai_api_key)
+    instrument_openai(client)
+
+    response1 = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[{"role": "user", "content": "Hello"}],
+    )
+    assert isinstance(response1, ChatCompletion)
+
+    spans_before = len(span_exporter.get_finished_spans())
+    assert spans_before == 1
+
+    uninstrument_openai(client)
+
+    response2 = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[{"role": "user", "content": "Hello again"}],
+    )
+    assert isinstance(response2, ChatCompletion)
+
+    spans_after = len(span_exporter.get_finished_spans())
+    assert spans_after == 1
