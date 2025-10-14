@@ -1,9 +1,9 @@
-import type { PublicUser } from '@/db/schema';
+import type { AuthenticatedUser } from '@/db/schema';
 import { useQuery } from '@tanstack/react-query';
 
 const AUTH_STALE_TIME = 5 * 60 * 1000; // 5 minutes
 
-async function checkAuthStatus(): Promise<PublicUser | null> {
+async function checkAuthStatus(): Promise<AuthenticatedUser | null> {
   try {
     const response = await fetch('/auth/me', {
       credentials: 'include',
@@ -16,7 +16,8 @@ async function checkAuthStatus(): Promise<PublicUser | null> {
       throw new Error(`Auth check failed: ${response.status}`);
     }
 
-    const data: { success: boolean; user: PublicUser } = await response.json();
+    const data: { success: boolean; user: AuthenticatedUser } =
+      await response.json();
 
     if (data.success && data.user) {
       return data.user;

@@ -1,4 +1,4 @@
-import type { PublicUser } from '@/db/schema';
+import type { AuthenticatedUser } from '@/db/schema';
 import { useLogout } from '@/src/api/auth/logout';
 import { useAuthStatus } from '@/src/api/auth/status';
 import { useNavigate } from '@tanstack/react-router';
@@ -11,7 +11,7 @@ import {
 } from 'react';
 
 type AuthContextType = {
-  user: PublicUser | null;
+  user: AuthenticatedUser | null;
   isLoading: boolean;
   loginWithGitHub: () => void;
   loginWithGoogle: () => void;
@@ -21,7 +21,7 @@ type AuthContextType = {
 const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<PublicUser | null>(null);
+  const [user, setUser] = useState<AuthenticatedUser | null>(null);
   const navigate = useNavigate();
 
   // Use TanStack Query hooks
@@ -41,7 +41,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (success === 'true' && userData) {
       try {
-        const user = JSON.parse(decodeURIComponent(userData)) as PublicUser;
+        const user = JSON.parse(
+          decodeURIComponent(userData)
+        ) as AuthenticatedUser;
         setUser(user);
 
         // Clean up URL

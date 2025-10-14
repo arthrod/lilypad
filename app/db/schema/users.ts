@@ -22,3 +22,12 @@ export type NewUser = typeof users.$inferInsert;
 
 // Public types for API responses
 export type PublicUser = Pick<User, 'id' | 'email' | 'name'>;
+
+// Authenticated user with organizations of which they are a member
+export type AuthenticatedUser = PublicUser & {
+  organizations: Array<{
+    id: string;
+    name: string;
+    role: string;
+  }>;
+};

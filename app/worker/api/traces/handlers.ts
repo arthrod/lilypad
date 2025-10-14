@@ -1,8 +1,11 @@
+import type { Database } from '@/db/types';
 import type { Environment } from '@/worker/environment';
 import type { Context } from 'hono';
 import type { TraceRequest, TraceResponse } from './schemas';
 
-export async function handleTraces(c: Context<{ Bindings: Environment }>) {
+export async function handleTraces(
+  c: Context<{ Bindings: Environment; Variables: { db: Database } }>
+) {
   const traceData = await c.req.json<TraceRequest>();
 
   const serviceName =

@@ -1,4 +1,3 @@
-import { useAuth } from '@/src/auth';
 import { Button, type ButtonProps } from '@/src/components/ui/button';
 import {
   Card,
@@ -6,6 +5,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/src/components/ui/card';
+import { useAuth } from '@/src/contexts/auth';
 import type { ReactNode } from 'react';
 
 interface GithubButtonProps extends ButtonProps {
