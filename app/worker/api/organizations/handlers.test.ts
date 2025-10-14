@@ -12,14 +12,6 @@ import type {
   ListOrganizationsResponse,
 } from './schemas';
 
-// Mock the dbMiddleware to use our test db instance
-vi.mock('@/db/middleware', () => ({
-  dbMiddleware: async (c: any, next: any) => {
-    c.set('db', db);
-    await next();
-  },
-}));
-
 describe('Organization Handlers', () => {
   let testUserId: string;
   let sessionId: string;
