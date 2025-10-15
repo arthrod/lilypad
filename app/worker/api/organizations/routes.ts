@@ -1,10 +1,10 @@
 import { createRoute } from '@hono/zod-openapi';
+import { ErrorResponseSchema } from '../shared/schemas';
 import {
   CreateOrganizationRequestSchema,
   CreateOrganizationResponseSchema,
   DeleteOrganizationRequestSchema,
   DeleteOrganizationResponseSchema,
-  ErrorResponseSchema,
   ListOrganizationsResponseSchema,
 } from './schemas';
 

@@ -1,3 +1,4 @@
+import { ROLE_VALUES } from '@/db/schema';
 import { z } from '@hono/zod-openapi';
 
 // Organization name validation rules
@@ -29,34 +30,29 @@ export const CreateOrganizationRequestSchema = z
   })
   .openapi('CreateOrganizationRequest');
 
-export const OrganizationSchema = z
+// Schema for PublicOrganizationWithMembership
+export const OrganizationWithMembershipSchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.uuid(),
     name: z.string(),
-    role: z.enum(['OWNER', 'ADMIN', 'DEVELOPER', 'ANNOTATOR']),
+    supportServices: z.boolean(),
+    role: z.enum(ROLE_VALUES),
   })
-  .openapi('Organization');
+  .openapi('OrganizationWithMembership');
 
 export const CreateOrganizationResponseSchema = z
   .object({
     success: z.boolean(),
-    organization: OrganizationSchema,
+    organization: OrganizationWithMembershipSchema,
   })
   .openapi('CreateOrganizationResponse');
 
 export const ListOrganizationsResponseSchema = z
   .object({
     success: z.boolean(),
-    organizations: z.array(OrganizationSchema),
+    organizations: z.array(OrganizationWithMembershipSchema),
   })
   .openapi('ListOrganizationsResponse');
-
-export const ErrorResponseSchema = z
-  .object({
-    success: z.boolean(),
-    error: z.string(),
-  })
-  .openapi('ErrorResponse');
 
 export const DeleteOrganizationRequestSchema = z
   .object({
@@ -73,14 +69,15 @@ export const DeleteOrganizationResponseSchema = z
 export type CreateOrganizationRequest = z.infer<
   typeof CreateOrganizationRequestSchema
 >;
-export type Organization = z.infer<typeof OrganizationSchema>;
+export type OrganizationWithMembership = z.infer<
+  typeof OrganizationWithMembershipSchema
+>;
 export type CreateOrganizationResponse = z.infer<
   typeof CreateOrganizationResponseSchema
 >;
 export type ListOrganizationsResponse = z.infer<
   typeof ListOrganizationsResponseSchema
 >;
-export type ErrorResponse = z.infer<typeof ErrorResponseSchema>;
 export type DeleteOrganizationRequest = z.infer<
   typeof DeleteOrganizationRequestSchema
 >;

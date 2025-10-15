@@ -1,3 +1,4 @@
+import type { PublicOrganizationWithMembership } from '@/db/schema';
 import { useAuth } from '@/src/contexts/auth';
 import { useNavigate } from '@tanstack/react-router';
 import {
@@ -8,15 +9,9 @@ import {
   type ReactNode,
 } from 'react';
 
-type Organization = {
-  id: string;
-  name: string;
-  role: string;
-};
-
 type OrganizationContextType = {
-  currentOrganization: Organization | null;
-  setCurrentOrganization: (org: Organization) => void;
+  currentOrganization: PublicOrganizationWithMembership | null;
+  setCurrentOrganization: (org: PublicOrganizationWithMembership) => void;
 };
 
 const OrganizationContext = createContext<OrganizationContextType | null>(null);
@@ -25,7 +20,7 @@ export function OrganizationProvider({ children }: { children: ReactNode }) {
   const { user, isLoading } = useAuth();
   const navigate = useNavigate();
   const [currentOrganization, setCurrentOrganization] =
-    useState<Organization | null>(null);
+    useState<PublicOrganizationWithMembership | null>(null);
 
   useEffect(() => {
     if (isLoading || !user) return;
@@ -37,8 +32,6 @@ export function OrganizationProvider({ children }: { children: ReactNode }) {
       !currentOrganization ||
       !user.organizations.some((org) => org.id === currentOrganization.id)
     ) {
-      console.log('GETS HERE!!');
-      console.log(`User Orgs: ${user.organizations[0].name}`);
       setCurrentOrganization(user.organizations[0]);
       void navigate({ to: '/', replace: true });
     }

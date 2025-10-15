@@ -1,6 +1,7 @@
 import { relations } from 'drizzle-orm';
 import { pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { organizationMemberships } from './organization-memberships';
+import type { PublicOrganizationWithMembership } from './organizations';
 import { userConsents } from './user-consents';
 
 export const users = pgTable('users', {
@@ -25,9 +26,5 @@ export type PublicUser = Pick<User, 'id' | 'email' | 'name'>;
 
 // Authenticated user with organizations of which they are a member
 export type AuthenticatedUser = PublicUser & {
-  organizations: Array<{
-    id: string;
-    name: string;
-    role: string;
-  }>;
+  organizations: PublicOrganizationWithMembership[];
 };

@@ -4,6 +4,7 @@ import {
   type NewOrganization,
   type Organization,
   type OrganizationMembership,
+  type PublicOrganizationWithMembership,
 } from '@/db/schema';
 import type { Database } from '@/db/types';
 import { and, eq } from 'drizzle-orm';
@@ -64,14 +65,12 @@ export async function getOrganizationById(
 export async function getUserOrganizations(
   db: Database,
   userId: string
-): Promise<Array<Organization & { role: string }>> {
+): Promise<PublicOrganizationWithMembership[]> {
   const results = await db
     .select({
       id: organizations.id,
       name: organizations.name,
       supportServices: organizations.supportServices,
-      createdAt: organizations.createdAt,
-      updatedAt: organizations.updatedAt,
       role: organizationMemberships.role,
     })
     .from(organizationMemberships)

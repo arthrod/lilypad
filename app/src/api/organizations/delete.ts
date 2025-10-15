@@ -1,10 +1,6 @@
-import { type ErrorResponse } from '@/worker/api/organizations/schemas';
+import type { DeleteOrganizationResponse } from '@/worker/api/organizations/schemas';
+import type { ErrorResponse } from '@/worker/api/shared/schemas';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-
-interface DeleteOrganizationResponse {
-  success: boolean;
-  error?: string;
-}
 
 async function deleteOrganization(
   organizationId: string
