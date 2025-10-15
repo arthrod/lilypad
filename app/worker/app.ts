@@ -48,6 +48,10 @@ app.doc('/openapi.json', {
       description: 'Core API endpoints',
     },
     {
+      name: 'Organizations',
+      description: 'Organization management and membership',
+    },
+    {
       name: 'Telemetry',
       description:
         'Internal API for OpenTelemetry trace collection endpoints (debug)',

@@ -1,3 +1,4 @@
+import { getUserOrganizations } from '@/db/operations';
 import type { User } from '@/db/schema';
 import type { Database } from '@/db/types';
 import type { Environment } from '@/worker/environment';
@@ -11,12 +12,21 @@ export async function handleMe(
 ): Promise<Response> {
   try {
     const user = c.get('user');
+    const db = c.get('db');
+
+    const organizations = await getUserOrganizations(db, user.id);
+
     return c.json({
       success: true,
       user: {
         id: user.id,
         email: user.email,
         name: user.name,
+        organizations: organizations.map((org) => ({
+          id: org.id,
+          name: org.name,
+          role: org.role,
+        })),
       },
     });
   } catch (error) {

@@ -1,3 +1,4 @@
+import type { Database } from '@/db/types';
 import type { Environment } from '@/worker/environment';
 import type { Context } from 'hono';
 import type {
@@ -9,7 +10,7 @@ import type {
 const mockFunctions = new Map<string, CreateFunctionResponse>();
 
 export async function handleCreateFunction(
-  c: Context<{ Bindings: Environment }>
+  c: Context<{ Bindings: Environment; Variables: { db: Database } }>
 ) {
   const request = await c.req.json<CreateFunctionRequest>();
 
@@ -36,7 +37,9 @@ export async function handleCreateFunction(
   return c.json(functionData, 201);
 }
 
-export function handleGetFunctionByHash(c: Context<{ Bindings: Environment }>) {
+export function handleGetFunctionByHash(
+  c: Context<{ Bindings: Environment; Variables: { db: Database } }>
+) {
   const { function_hash } = c.req.param();
 
   const key = function_hash;

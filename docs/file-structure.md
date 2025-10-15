@@ -6,12 +6,12 @@ This document outlines the codebase structure for the Lilypad monorepo, which co
 
 ```text
 lilypad/
-├── app/             # Full-stack Lilypad application
-├── sdks/            # Client SDKs for different languages
-├── scripts/         # Build and utility scripts (used across workspaces)
-├── docs/            # Monorepo documentation
-├── .github/         # GitHub Actions workflows
-└── [config files]   # Monorepo-level configuration
+├── app/            # Full-stack Lilypad application
+├── sdks/           # Client SDKs for different languages
+├── scripts/        # Build and utility scripts (used across workspaces)
+├── docs/           # Monorepo documentation
+├── .github/        # GitHub Actions workflows
+└── [config files]  # Monorepo-level configuration
 ```
 
 ## Monorepo Structure with Bun Workspaces
@@ -48,21 +48,21 @@ The full-stack React application deployed on Cloudflare Workers, containing fron
 
 ```text
 app/
-├── src/            # Frontend React application
-├── worker/         # Backend Cloudflare Workers
-├── db/             # Database configuration
-├── public/         # Static assets
-├── docker/         # Docker development environment
-├── tests/          # Test configuration and utilities
-├── package.json    # App-specific dependencies and scripts
-├── tsconfig.json   # TypeScript configuration
-├── vite.config.ts  # Vite build configuration
-├── vitest.config.ts # Test runner configuration
-├── wrangler.toml   # Cloudflare Workers deployment config
-├── eslint.config.ts # ESLint configuration
-├── drizzle.config.ts # Database ORM configuration
-├── components.json # ShadCN component configuration
-└── index.html      # HTML entry point
+├── src/               # Frontend React application
+├── worker/            # Backend Cloudflare Workers
+├── db/                # Database configuration
+├── public/            # Static assets
+├── docker/            # Docker development environment
+├── tests/             # Test configuration and utilities
+├── package.json       # App-specific dependencies and scripts
+├── tsconfig.json      # TypeScript configuration
+├── vite.config.ts     # Vite build configuration
+├── vitest.config.ts   # Test runner configuration
+├── wrangler.toml      # Cloudflare Workers deployment config
+├── eslint.config.ts   # ESLint configuration
+├── drizzle.config.ts  # Database ORM configuration
+├── components.json    # ShadCN component configuration
+└── index.html         # HTML entry point
 ```
 
 ### Frontend (`app/src/`)
@@ -71,31 +71,42 @@ The React single-page application that provides the user interface and client-si
 
 ```text
 src/
-├── api/                # API client utilities
-│   ├── auth/             # Authentication API endpoints
-│   │   ├── index.ts        # Auth API exports
-│   │   ├── logout.ts       # Logout endpoint
-│   │   └── status.ts       # Auth status endpoint
-│   ├── client.ts         # HTTP client configuration
-│   └── index.ts          # API exports
-├── components/         # React components
-│   ├── ui/               # ShadCN UI component library
-│   │   ├── button.tsx      # ShadCN Button component
-│   │   └── card.tsx        # ShadCN Card component
-│   ├── home-page.tsx     # Home page component
-│   ├── login-page.tsx    # Login page component
-│   └── protected.tsx     # Protected route wrapper
-├── lib/                # Shared utilities
-│   └── utils.ts          # Common helper functions (includes ShadCN utils)
-├── routes/             # TanStack Router pages
-│   ├── __root.tsx        # Root layout component
-│   └── index.tsx         # Home page route
-├── styles/             # CSS and styling
-│   └── globals.css       # Global styles with Tailwind
-├── auth.tsx            # Authentication utilities
-├── main.tsx            # React app entry point
-├── reportWebVitals.ts  # Performance monitoring
-└── routeTree.gen.ts    # Auto-generated route tree
+├── api/                              # API client utilities
+│   ├── auth/                           # Authentication API endpoints
+│   │   ├── index.ts                      # Auth API exports
+│   │   ├── logout.ts                     # Logout endpoint
+│   │   └── status.ts                     # Auth status endpoint
+│   ├── organizations/                  # Organization API endpoints
+│   │   ├── index.ts                      # Organization API exports
+│   │   ├── create.ts                     # Create organization endpoint
+│   │   └── delete.ts                     # Delete organization endpoint
+│   ├── client.ts                       # HTTP client configuration
+│   └── index.ts                        # API exports
+├── components/                       # React components
+│   ├── ui/                             # ShadCN UI component library
+│   │   ├── alert-dialog.tsx              # ShadCN AlertDialog component
+│   │   ├── button.tsx                    # ShadCN Button component
+│   │   └── card.tsx                      # ShadCN Card component
+│   ├── home-page.tsx                   # Home page component
+│   ├── login-page.tsx                  # Login page component
+│   ├── protected.tsx                   # Protected route wrapper
+│   ├── create-organization-page.tsx    # Organization creation page
+│   └── delete-button.tsx               # Reusable delete confirmation button
+├── contexts/                         # React context providers
+│   ├── auth.tsx                        # Authentication context and utilities
+│   └── organization.tsx                # Organization context and redirect logic
+├── lib/                              # Shared utilities
+│   ├── utils.ts                        # Common helper functions (includes ShadCN utils)
+│   └── organization-utils.ts           # Organization name generation utilities
+├── routes/                           # TanStack Router pages
+│   ├── __root.tsx                      # Root layout with AuthProvider and OrganizationProvider
+│   ├── index.tsx                       # Home page route
+│   └── create-organization.tsx         # Organization creation route
+├── styles/                           # CSS and styling
+│   └── globals.css                     # Global styles with Tailwind
+├── main.tsx                          # React app entry point
+├── reportWebVitals.ts                # Performance monitoring
+└── routeTree.gen.ts                  # Auto-generated route tree
 ```
 
 **Tooling Choices**:
@@ -103,6 +114,7 @@ src/
 - **React 19**: Modern React features and performance improvements
 - **TanStack Router**: File-based routing with type-safe navigation
 - **TanStack Query**: Server state management with caching and synchronization
+- **TanStack Form**: Type-safe form management with Zod validation
 - **Tailwind CSS v4**: Utility-first CSS with Vite plugin integration
 - **ShadCN**: Component library built on Tailwind CSS and Radix UI primitives
 
@@ -113,6 +125,10 @@ The serverless backend running on Cloudflare Workers that handles API requests a
 ```text
 worker/
 ├── api/                       # API handlers
+│   ├── organizations/           # Organization management feature
+│   │   ├── routes.ts              # Organization route definitions
+│   │   ├── schemas.ts             # Organization Zod schemas
+│   │   └── handlers.ts            # Organization handler implementation
 │   ├── traces/                  # OpenTelemetry traces feature
 │   │   ├── routes.ts              # Traces route definitions
 │   │   ├── schemas.ts             # Traces Zod schemas
@@ -178,13 +194,15 @@ db/
 │       └── _journal.json                 # Migration journal
 ├── operations/                       # Database operations
 │   ├── index.ts                        # Operations exports
+│   ├── organizations.ts                # Organization operations
+│   ├── organizations.test.ts           # Organization operations tests
 │   ├── sessions.ts                     # Session operations
 │   ├── sessions.test.ts                # Session operations tests
 │   ├── users.ts                        # User-related operations
 │   └── users.test.ts                   # User operations tests
 ├── schema/                           # Database schema definitions
 │   ├── index.ts                        # Schema exports and types
-│   ├── users.ts                        # User table schema
+│   ├── users.ts                        # User table schema (includes AuthenticatedUser type)
 │   ├── organizations.ts                # Organization table schema
 │   ├── organization-memberships.ts     # Membership table schema
 │   ├── sessions.ts                     # Session table schema
@@ -314,17 +332,17 @@ CI/CD workflows and GitHub configuration.
 
 ```text
 .github/
-├── workflows/               # GitHub Actions workflows
-│   ├── cleanup-preview.yml    # Preview cleanup workflow
-│   ├── preview-deploy.yml     # Preview deployments
-│   ├── lint.yml               # Code quality checks
-│   ├── test.yml               # Test execution workflow
-│   └── validate-generated-sdks.yml # SDK generation validation
-└── ISSUE_TEMPLATE/          # Issue templates
-    ├── bug-report.yml          # Bug report template
-    ├── feature-request.yml     # Feature request template
-    ├── question.yml            # Question template
-    └── config.yml              # Issue template configuration
+├── workflows/                       # GitHub Actions workflows
+│   ├── cleanup-preview.yml            # Preview cleanup workflow
+│   ├── preview-deploy.yml             # Preview deployments
+│   ├── lint.yml                       # Code quality checks
+│   ├── test.yml                       # Test execution workflow
+│   └── validate-generated-sdks.yml    # SDK generation validation
+└── ISSUE_TEMPLATE/                  # Issue templates
+    ├── bug-report.yml                 # Bug report template
+    ├── feature-request.yml            # Feature request template
+    ├── question.yml                   # Question template
+    └── config.yml                     # Issue template configuration
 ```
 
 **Tooling Choices**:

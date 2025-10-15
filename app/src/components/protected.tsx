@@ -1,4 +1,5 @@
-import { useAuth } from '@/src/auth';
+import { useAuth } from '@/src/contexts/auth';
+import { OrganizationProvider } from '@/src/contexts/organization';
 import type { ReactNode } from 'react';
 import { LoginPage } from './login-page';
 
@@ -13,5 +14,5 @@ export function Protected({ children }: { children: ReactNode }) {
     return <LoginPage />;
   }
 
-  return <>{children}</>;
+  return <OrganizationProvider>{children}</OrganizationProvider>;
 }

@@ -1,4 +1,3 @@
-import { AuthProvider } from '@/src/auth';
 import { HomePage } from '@/src/components/home-page';
 import { Protected } from '@/src/components/protected';
 import { createFileRoute } from '@tanstack/react-router';
@@ -9,10 +8,8 @@ export const Route = createFileRoute('/')({
 
 function App() {
   return (
-    <AuthProvider>
-      <Protected>
-        <HomePage />
-      </Protected>
-    </AuthProvider>
+    <Protected>
+      <HomePage />
+    </Protected>
   );
 }
