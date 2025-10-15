@@ -4,7 +4,7 @@ count.txt
 .tanstack
 .wrangler
 tsconfig.tsbuildinfo
-docker/data
+app/docker/data
 
 # macOS
 .DS_Store

@@ -34,7 +34,7 @@ export default defineConfig({
         },
       },
     },
-    exclude: ['**/node_modules/**', 'dist', '.git', '.cache', 'sdks/**'],
+    exclude: ['**/node_modules/**', 'dist', '.git', '.cache'],
   },
   resolve: {
     alias: {

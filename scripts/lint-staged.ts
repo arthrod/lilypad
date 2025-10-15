@@ -12,7 +12,7 @@ import { execSync } from 'child_process';
 console.log('Running TypeScript check on the entire project...');
 
 try {
-  execSync('bun run typecheck', { stdio: 'inherit' });
+  execSync('bun run app:typecheck', { stdio: 'inherit' });
   console.log('TypeScript check passed');
 } catch (error) {
   console.error('TypeScript check failed!');
@@ -22,7 +22,7 @@ try {
 console.log('Running ESLint to lint and fix the entire project...');
 
 try {
-  execSync('bun run lint:eslint:fix', { stdio: 'inherit' });
+  execSync('bun run app:lint:eslint:fix', { stdio: 'inherit' });
   console.log('Project linted and fixed!');
 } catch (error) {
   console.error('Linting failed!');

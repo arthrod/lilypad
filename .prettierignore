@@ -5,7 +5,7 @@ build
 *.min.css
 coverage
 .next
-src/routeTree.gen.ts
+app/src/routeTree.gen.ts
 .venv
 sdks/**/.venv
 sdks/python/src/lilypad/_generated/**/*.md
