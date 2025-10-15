@@ -31,16 +31,6 @@ export async function handleCreateOrganization(
     const db = c.get('db');
     const body = await c.req.json<CreateOrganizationRequest>();
 
-    // Validate organization name is provided
-    if (!body.name || body.name.trim().length === 0) {
-      const errorResponse: ErrorResponse = {
-        success: false,
-        error: 'Organization name is required',
-      };
-      return c.json(errorResponse, 400);
-    }
-
-    // Check if organization name already exists
     const existing = await getOrganizationByName(db, body.name);
     if (existing) {
       const errorResponse: ErrorResponse = {
@@ -50,7 +40,6 @@ export async function handleCreateOrganization(
       return c.json(errorResponse, 400);
     }
 
-    // Create the organization
     const { organization, membership } = await createOrganization(
       db,
       { name: body.name },
