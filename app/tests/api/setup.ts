@@ -1,7 +1,9 @@
+import { db } from '@/tests/db';
 import app from '@/worker/app';
 import type { Environment } from '@/worker/environment';
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { Context, Next } from 'hono';
+import { vi } from 'vitest';
 
 export const TEST_ENV = {
   ENVIRONMENT: 'test',
@@ -10,6 +12,13 @@ export const TEST_ENV = {
     process.env.DATABASE_URL ||
     'postgresql://test@localhost/test',
 };
+
+vi.mock('@/db/middleware', () => ({
+  dbMiddleware: async (c: any, next: any) => {
+    c.set('db', db);
+    await next();
+  },
+}));
 
 export const testEnvMiddleware = async (c: Context, next: Next) => {
   if (!c.env) {
