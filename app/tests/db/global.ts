@@ -1,7 +1,8 @@
 import * as dotenv from 'dotenv';
-import { drizzle } from 'drizzle-orm/postgres-js';
-import { migrate } from 'drizzle-orm/postgres-js/migrator';
-import postgres from 'postgres';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import pkg from 'pg';
+const { Pool } = pkg;
 
 export default async function globalSetup() {
   dotenv.config({ path: '.env.local', override: true });
@@ -12,13 +13,10 @@ export default async function globalSetup() {
     );
   }
 
-  const sql = postgres(process.env.TEST_DATABASE_URL, {
-    max: 1,
-    prepare: false,
-  });
-  const db = drizzle(sql);
+  const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+  const db = drizzle(pool);
 
   await migrate(db, { migrationsFolder: 'db/migrations' });
 
-  await sql.end();
+  await pool.end();
 }

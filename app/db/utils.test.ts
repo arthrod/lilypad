@@ -1,108 +1,14 @@
 import { withMockDb } from '@/tests/db/middleware';
-import type { NeonHttpQueryResult } from 'drizzle-orm/neon-http';
-import postgres from 'postgres';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createDbConnection,
   createNeonDbConnection,
   createPostgresDbConnection,
-  getDeletedRowCount,
 } from './utils';
 
 describe('Database Utilities', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-  });
-
-  describe('getDeletedRowCount', () => {
-    const neonResultFromRowCount = (
-      rowCount: number
-    ): NeonHttpQueryResult<never> => {
-      return {
-        rows: [],
-        rowCount,
-        fields: [],
-        command: 'DELETE',
-        rowAsArray: false,
-      };
-    };
-
-    it('should return count from PostgresJS result object', () => {
-      const postgresResult = { count: 5 } as postgres.RowList<never[]>;
-      const result = getDeletedRowCount(postgresResult);
-      expect(result).toBe(5);
-    });
-
-    it('should return rowCount from Neon HTTP result object', () => {
-      const neonResult = neonResultFromRowCount(3);
-      const result = getDeletedRowCount(neonResult);
-      expect(result).toBe(3);
-    });
-
-    it('should handle zero count correctly', () => {
-      const postgresResult = { count: 0 } as postgres.RowList<never[]>;
-      const result = getDeletedRowCount(postgresResult);
-      expect(result).toBe(0);
-    });
-
-    it('should handle zero rowCount correctly', () => {
-      const neonResult = neonResultFromRowCount(0);
-      const result = getDeletedRowCount(neonResult);
-      expect(result).toBe(0);
-    });
-
-    it('should throw error for null result', () => {
-      // @ts-expect-error - Testing invalid input
-      expect(() => getDeletedRowCount(null)).toThrow(
-        'Unknown result type: object'
-      );
-    });
-
-    it('should throw error for undefined result', () => {
-      // @ts-expect-error - Testing invalid input
-      expect(() => getDeletedRowCount(undefined)).toThrow(
-        'Unknown result type: undefined'
-      );
-    });
-
-    it('should throw error for result without count or rowCount', () => {
-      const invalidResult = { foo: 'bar' };
-      // @ts-expect-error - Testing invalid input
-      expect(() => getDeletedRowCount(invalidResult)).toThrow(
-        'Unknown result type: object'
-      );
-    });
-
-    it('should throw error for primitive values', () => {
-      // @ts-expect-error - Testing invalid input
-      expect(() => getDeletedRowCount(42)).toThrow(
-        'Unknown result type: number'
-      );
-      // @ts-expect-error - Testing invalid input
-      expect(() => getDeletedRowCount('string')).toThrow(
-        'Unknown result type: string'
-      );
-      // @ts-expect-error - Testing invalid input
-      expect(() => getDeletedRowCount(true)).toThrow(
-        'Unknown result type: boolean'
-      );
-    });
-
-    it('should throw error when count is not a number', () => {
-      const invalidResult = { count: 'not-a-number' };
-      // @ts-expect-error - Testing invalid input
-      expect(() => getDeletedRowCount(invalidResult)).toThrow(
-        'Unknown result type: object'
-      );
-    });
-
-    it('should throw error when rowCount is not a number', () => {
-      const invalidResult = { rowCount: 'not-a-number' };
-      // @ts-expect-error - Testing invalid input
-      expect(() => getDeletedRowCount(invalidResult)).toThrow(
-        'Unknown result type: object'
-      );
-    });
   });
 
   describe('createNeonDbConnection', () => {
@@ -139,16 +45,16 @@ describe('Database Utilities', () => {
 
   describe('createPostgresDbConnection', () => {
     it(
-      'should create PostgresJS database connection',
+      'should create node-postgres database connection',
       withMockDb(async (mocks) => {
         const databaseUrl = 'postgresql://user:pass@localhost:5432/db';
         const connection = createPostgresDbConnection(databaseUrl);
 
-        expect(mocks.postgresDefault).toHaveBeenCalledWith(databaseUrl);
-        expect(mocks.drizzlePostgres).toHaveBeenCalledWith(
-          mocks.mockPostgresClient
-        );
-        expect(connection).toBe(mocks.mockPostgresDb);
+        expect(mocks.Pool).toHaveBeenCalledWith({
+          connectionString: databaseUrl,
+        });
+        expect(mocks.drizzleNodePg).toHaveBeenCalledWith(mocks.mockNodePgPool);
+        expect(connection).toBe(mocks.mockNodePgDb);
       })
     );
 
@@ -165,10 +71,16 @@ describe('Database Utilities', () => {
           createPostgresDbConnection(url);
         });
 
-        expect(mocks.postgresDefault).toHaveBeenCalledTimes(3);
-        expect(mocks.postgresDefault).toHaveBeenNthCalledWith(1, urls[0]);
-        expect(mocks.postgresDefault).toHaveBeenNthCalledWith(2, urls[1]);
-        expect(mocks.postgresDefault).toHaveBeenNthCalledWith(3, urls[2]);
+        expect(mocks.Pool).toHaveBeenCalledTimes(3);
+        expect(mocks.Pool).toHaveBeenNthCalledWith(1, {
+          connectionString: urls[0],
+        });
+        expect(mocks.Pool).toHaveBeenNthCalledWith(2, {
+          connectionString: urls[1],
+        });
+        expect(mocks.Pool).toHaveBeenNthCalledWith(3, {
+          connectionString: urls[2],
+        });
       })
     );
   });
@@ -199,16 +111,16 @@ describe('Database Utilities', () => {
     );
 
     it(
-      'should create PostgresJS connection for non-Neon URLs',
+      'should create node-postgres connection for non-Neon URLs',
       withMockDb(async (mocks) => {
         const regularUrl = 'postgresql://user:pass@localhost:5432/db';
         const connection = createDbConnection(regularUrl);
 
-        expect(mocks.postgresDefault).toHaveBeenCalledWith(regularUrl);
-        expect(mocks.drizzlePostgres).toHaveBeenCalledWith(
-          mocks.mockPostgresClient
-        );
-        expect(connection).toBe(mocks.mockPostgresDb);
+        expect(mocks.Pool).toHaveBeenCalledWith({
+          connectionString: regularUrl,
+        });
+        expect(mocks.drizzleNodePg).toHaveBeenCalledWith(mocks.mockNodePgPool);
+        expect(connection).toBe(mocks.mockNodePgDb);
       })
     );
 
@@ -225,10 +137,10 @@ describe('Database Utilities', () => {
 
         nonNeonUrls.forEach((url) => {
           const connection = createDbConnection(url);
-          expect(connection).toStrictEqual(mocks.mockPostgresDb);
+          expect(connection).toStrictEqual(mocks.mockNodePgDb);
         });
 
-        expect(mocks.postgresDefault).toHaveBeenCalledTimes(5);
+        expect(mocks.Pool).toHaveBeenCalledTimes(5);
       })
     );
 
@@ -241,9 +153,9 @@ describe('Database Utilities', () => {
         const connection1 = createDbConnection(upperCaseNeon);
         const connection2 = createDbConnection(mixedCaseNeon);
 
-        expect(connection1).toStrictEqual(mocks.mockPostgresDb);
-        expect(connection2).toStrictEqual(mocks.mockPostgresDb);
-        expect(mocks.postgresDefault).toHaveBeenCalledTimes(2);
+        expect(connection1).toStrictEqual(mocks.mockNodePgDb);
+        expect(connection2).toStrictEqual(mocks.mockNodePgDb);
+        expect(mocks.Pool).toHaveBeenCalledTimes(2);
         expect(mocks.neon).not.toHaveBeenCalled();
       })
     );
@@ -259,10 +171,10 @@ describe('Database Utilities', () => {
 
         edgeCases.forEach((url) => {
           const connection = createDbConnection(url);
-          expect(connection).toStrictEqual(mocks.mockPostgresDb);
+          expect(connection).toStrictEqual(mocks.mockNodePgDb);
         });
 
-        expect(mocks.postgresDefault).toHaveBeenCalledTimes(3);
+        expect(mocks.Pool).toHaveBeenCalledTimes(3);
         expect(mocks.neon).not.toHaveBeenCalled();
       })
     );

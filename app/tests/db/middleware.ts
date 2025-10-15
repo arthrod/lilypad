@@ -1,7 +1,7 @@
 import type { NeonQueryFunction } from '@neondatabase/serverless';
 import type { NeonHttpDatabase } from 'drizzle-orm/neon-http';
-import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import type postgres from 'postgres';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import type { Pool } from 'pg';
 import { vi } from 'vitest';
 
 export type DbMocks = {
@@ -11,26 +11,27 @@ export type DbMocks = {
     $client: NeonQueryFunction<any, any>;
   };
   drizzleNeon: typeof import('drizzle-orm/neon-http').drizzle;
-  postgresDefault: typeof postgres;
-  mockPostgresClient: postgres.Sql;
-  mockPostgresDb: PostgresJsDatabase & {
-    $client: postgres.Sql<{}>;
+  Pool: typeof Pool;
+  mockNodePgPool: Pool;
+  mockNodePgDb: NodePgDatabase & {
+    $client: Pool;
   };
-  drizzlePostgres: typeof import('drizzle-orm/postgres-js').drizzle;
+  drizzleNodePg: typeof import('drizzle-orm/node-postgres').drizzle;
 };
 
 export const withMockDb = (testFn: (mocks: DbMocks) => Promise<void>) => {
   return async () => {
     vi.mock('@neondatabase/serverless');
     vi.mock('drizzle-orm/neon-http');
-    vi.mock('drizzle-orm/postgres-js');
-    vi.mock('postgres');
+    vi.mock('drizzle-orm/node-postgres');
+    vi.mock('pg');
 
     const { neon } = await import('@neondatabase/serverless');
     const { drizzle: drizzleNeon } = await import('drizzle-orm/neon-http');
-    const postgresDefault = (await import('postgres')).default;
-    const { drizzle: drizzlePostgres } = await import(
-      'drizzle-orm/postgres-js'
+    const pgModule = await import('pg');
+    const Pool = pgModule.default?.Pool || pgModule.Pool;
+    const { drizzle: drizzleNodePg } = await import(
+      'drizzle-orm/node-postgres'
     );
 
     const mockNeonClient = {} as NeonQueryFunction<boolean, boolean>;
@@ -43,25 +44,25 @@ export const withMockDb = (testFn: (mocks: DbMocks) => Promise<void>) => {
     vi.mocked(drizzleNeon).mockClear();
     vi.mocked(drizzleNeon).mockReturnValue(mockNeonDb);
 
-    const mockPostgresClient = {} as postgres.Sql;
-    vi.mocked(postgresDefault).mockClear();
-    vi.mocked(postgresDefault).mockReturnValue(mockPostgresClient);
+    const mockNodePgPool = {} as Pool;
+    vi.mocked(Pool).mockClear();
+    vi.mocked(Pool).mockReturnValue(mockNodePgPool);
 
-    const mockPostgresDb = {} as PostgresJsDatabase & {
-      $client: postgres.Sql<{}>;
+    const mockNodePgDb = {} as NodePgDatabase & {
+      $client: Pool;
     };
-    vi.mocked(drizzlePostgres).mockClear();
-    vi.mocked(drizzlePostgres).mockReturnValue(mockPostgresDb);
+    vi.mocked(drizzleNodePg).mockClear();
+    vi.mocked(drizzleNodePg).mockReturnValue(mockNodePgDb);
 
     const mocks: DbMocks = {
       neon,
       mockNeonClient,
       mockNeonDb,
       drizzleNeon,
-      postgresDefault,
-      mockPostgresClient,
-      mockPostgresDb,
-      drizzlePostgres,
+      Pool,
+      mockNodePgPool,
+      mockNodePgDb,
+      drizzleNodePg,
     };
 
     try {
@@ -69,8 +70,8 @@ export const withMockDb = (testFn: (mocks: DbMocks) => Promise<void>) => {
     } finally {
       vi.mocked(neon).mockClear();
       vi.mocked(drizzleNeon).mockClear();
-      vi.mocked(postgresDefault).mockClear();
-      vi.mocked(drizzlePostgres).mockClear();
+      vi.mocked(Pool).mockClear();
+      vi.mocked(drizzleNodePg).mockClear();
     }
   };
 };

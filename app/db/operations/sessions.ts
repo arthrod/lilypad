@@ -4,7 +4,6 @@ import {
   type NewSession,
 } from '@/db/schema';
 import type { Database } from '@/db/types';
-import { getDeletedRowCount } from '@/db/utils';
 import { eq, lt } from 'drizzle-orm';
 
 function generateSessionId(): string {
@@ -69,7 +68,7 @@ export async function deleteExpiredSessions(db: Database): Promise<number> {
     const result = await db
       .delete(sessions)
       .where(lt(sessions.expiresAt, new Date()));
-    return getDeletedRowCount(result);
+    return result.rowCount ?? /* v8 ignore next */ 0;
   } catch (error) {
     console.error('Error deleting expired sessions:', error);
     return 0;

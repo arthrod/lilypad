@@ -1,7 +1,6 @@
 import * as dotenv from 'dotenv';
-import { sql as sqlTag } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/postgres-js';
-import postgres from 'postgres';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { Client } from 'pg';
 import { afterEach, beforeEach } from 'vitest';
 
 dotenv.config({ path: '.env.local', override: true });
@@ -12,18 +11,16 @@ if (process.env.TEST_DATABASE_URL === undefined) {
   );
 }
 
-const sql = postgres(process.env.TEST_DATABASE_URL, {
-  max: 1,
-  prepare: false,
-});
-export const db = drizzle(sql);
+const client = new Client({ connectionString: process.env.TEST_DATABASE_URL });
+await client.connect();
+export const db = drizzle(client);
 
 beforeEach(async () => {
-  await db.execute(sqlTag`BEGIN`);
+  await client.query('BEGIN');
 });
 
 afterEach(async () => {
-  await db.execute(sqlTag`ROLLBACK`);
+  await client.query('ROLLBACK');
 });
 
 export const baseUser = {
