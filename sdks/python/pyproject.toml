@@ -39,6 +39,7 @@ dependencies = [
 [project.optional-dependencies]
 openai = ["openai>=1.98.0"]
 anthropic = ["anthropic>=0.63.0"]
+google = ["google-genai>=1.7.0,<2", "pillow>=10.4.0,<11", "proto-plus>=1.24.0"]
 
 [dependency-groups]
 dev = ["pyright>=1.1.403", "pre-commit>=3.5.0"]
@@ -55,8 +56,17 @@ test = [
     "requests>=2.32.3",
     "time-machine>=2.10.0",
     "vcrpy>=7.0.0",
+    "google-genai>=1.7.0,<2",
+    "pillow>=10.4.0,<11",
+    "proto-plus>=1.24.0",
 ]
-examples = ["openai>=1.98.0", "anthropic>=0.63.0"]
+examples = [
+    "openai>=1.98.0",
+    "anthropic>=0.63.0",
+    "google-genai>=1.7.0,<2",
+    "pillow>=10.4.0,<11",
+    "proto-plus>=1.24.0",
+]
 
 [build-system]
 requires = ["uv_build>=0.8.4,<0.9.0"]

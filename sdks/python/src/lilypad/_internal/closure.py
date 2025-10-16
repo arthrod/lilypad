@@ -23,6 +23,7 @@ from typing import Annotated, Any, TypedDict, TypeVar, cast, get_args, get_origi
 import libcst as cst
 import libcst.matchers as m
 from libcst import MaybeSentinel
+from packaging.markers import default_environment
 from packaging.requirements import Requirement
 
 from .errors import ClosureComputationError
@@ -246,13 +247,18 @@ class _ImportCollector(ast.NodeVisitor):
         for name in node.names:
             full_module_name = name.name
             base_module_name = name.name.split(".")[0]
-            module = __import__(base_module_name)
+            try:
+                module = __import__(base_module_name)
+            except ImportError:
+                module = None
             import_name = name.asname or base_module_name
 
             if not self._is_used_import(import_name):
                 continue
 
-            is_third_party = _is_third_party(module, self.site_packages)
+            is_third_party = (
+                _is_third_party(module, self.site_packages) if module else False
+            )
 
             if alias := name.asname:
                 import_statement = f"import {full_module_name} as {alias}"
@@ -798,36 +804,98 @@ class _DependencyCollector:
         import_to_dist = importlib.metadata.packages_distributions()
 
         dependencies = {}
+        imported_dists = {}
+        imported_roots = set()
+
         for import_stmt in imports:
             parts = import_stmt.strip().split()
             root_module = parts[1].split(".")[0]
             if root_module in stdlib_modules:
                 continue
 
+            imported_roots.add(root_module)
+
             dist_names = import_to_dist.get(root_module, [root_module])
             for dist_name in dist_names:
-                if dist_name == "lilypad":
-                    dist_name = "lilypad-sdk"
-                if dist_name not in installed_packages:
+                normalized_name = "lilypad-sdk" if dist_name == "lilypad" else dist_name
+                if normalized_name not in installed_packages:
                     continue
-                dist = installed_packages[dist_name]
-                extras = []
-                for extra in dist.metadata.get_all("Provides-Extra", []):
-                    extra_reqs = dist.requires or []
-                    extra_deps = [
-                        Requirement(r).name
-                        for r in extra_reqs
-                        if f"extra == '{extra}'" in r
-                    ]
-                    if extra_deps and all(
-                        dep in installed_packages for dep in extra_deps
-                    ):
-                        extras.append(extra)
 
-                dependencies[dist.name] = {
-                    "version": dist.version,
-                    "extras": extras if extras else None,
-                }
+                dist = installed_packages[normalized_name]
+                imported_dists.setdefault(normalized_name, dist)
+                if normalized_name not in dependencies:
+                    dependencies[normalized_name] = {
+                        "version": dist.version,
+                        "extras": None,
+                    }
+                break
+
+        if not imported_dists:
+            return {}
+
+        dist_to_modules = {}
+        for module_name, dist_names in import_to_dist.items():
+            for dist_name in dist_names:
+                normalized_name = "lilypad-sdk" if dist_name == "lilypad" else dist_name
+                dist_to_modules.setdefault(normalized_name, set()).add(module_name)
+
+        base_env = cast(dict[str, str], default_environment().copy())
+        base_env["extra"] = ""
+        extra_env_cache = {}
+
+        def _env_for_extra(extra: str) -> dict[str, str]:
+            if extra not in extra_env_cache:
+                env = cast(dict[str, str], default_environment().copy())
+                env["extra"] = extra
+                extra_env_cache[extra] = env
+            return extra_env_cache[extra]
+
+        base_requirements = {}
+        extra_requirements = {}
+
+        for dist_name, dist in imported_dists.items():
+            base_reqs = set()
+            extras_map = {
+                extra: set() for extra in dist.metadata.get_all("Provides-Extra", [])
+            }
+            requirements = dist.requires or []
+            for requirement_str in requirements:
+                req = Requirement(requirement_str)
+                marker = req.marker
+                if marker is None or marker.evaluate(base_env):
+                    base_reqs.add(req.name)
+                    continue
+
+                for extra in extras_map:
+                    if marker.evaluate(_env_for_extra(extra)):
+                        extras_map[extra].add(req.name)
+
+            base_requirements[dist_name] = base_reqs
+            extra_requirements[dist_name] = extras_map
+
+        provided_requirements = set()
+        for reqs in base_requirements.values():
+            provided_requirements.update(reqs)
+        provided_requirements.update(imported_dists.keys())
+
+        for dist_name in sorted(imported_dists):
+            extras_to_keep = []
+            apply_usage_gate = not dist_name.startswith("lilypad")
+            for extra, deps in extra_requirements[dist_name].items():
+                if not deps:
+                    continue
+
+                if apply_usage_gate and not any(
+                    dist_to_modules.get(dep, set()) & imported_roots for dep in deps
+                ):
+                    continue
+
+                missing = [dep for dep in deps if dep not in provided_requirements]
+                if missing:
+                    extras_to_keep.append(extra)
+                    provided_requirements.update(deps)
+
+            dependencies[dist_name]["extras"] = extras_to_keep or None
 
         return dependencies
 
