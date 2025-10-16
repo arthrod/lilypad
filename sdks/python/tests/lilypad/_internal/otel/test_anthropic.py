@@ -553,6 +553,84 @@ def test_anthropic_streaming_with_tools(
     )
 
 
+@pytest.mark.vcr()
+@pytest.mark.asyncio
+async def test_async_anthropic_streaming_with_tools(
+    async_client: AsyncAnthropic, span_exporter: InMemorySpanExporter
+) -> None:
+    """Test async streaming with tool use to ensure input_json_delta events are captured."""
+    stream = await async_client.messages.create(
+        model="claude-3-5-sonnet-20241022",
+        messages=[
+            {"role": "user", "content": "Calculate 789 + 321 using the calculator tool"}
+        ],
+        tools=[
+            {
+                "name": "calculator",
+                "description": "Performs basic arithmetic",
+                "input_schema": {
+                    "type": "object",
+                    "properties": {
+                        "operation": {
+                            "type": "string",
+                            "enum": ["multiply", "add", "subtract", "divide"],
+                        },
+                        "a": {"type": "number"},
+                        "b": {"type": "number"},
+                    },
+                    "required": ["operation", "a", "b"],
+                },
+            }
+        ],
+        max_tokens=200,
+        stream=True,
+    )
+
+    chunks = []
+    async for chunk in stream:
+        chunks.append(chunk)
+    assert len(chunks) > 0
+
+    spans = span_exporter.get_finished_spans()
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [
+            {
+                "role": "user",
+                "parts": [
+                    {
+                        "type": "text",
+                        "content": "Calculate 789 + 321 using the calculator tool",
+                    }
+                ],
+            }
+        ]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [
+                    {
+                        "type": "text",
+                        "content": "I'll help you calculate 789 + 321 using the calculator tool.",
+                    },
+                    {
+                        "type": "tool_call",
+                        "id": "toolu_018CoWeUDpzYrJKeSwrQpdLv",
+                        "name": "calculator",
+                        "arguments": {"operation": "add", "a": 789, "b": 321},
+                    },
+                ],
+                "finish_reason": "tool_use",
+            }
+        ]
+    )
+
+
 def test_anthropic_instrumentation_idempotent() -> None:
     """Test that instrumentation is truly idempotent."""
     client = Anthropic(api_key="test")
