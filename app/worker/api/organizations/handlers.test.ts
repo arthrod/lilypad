@@ -4,7 +4,7 @@ import {
   createSession,
 } from '@/db/operations';
 import { testApp } from '@/tests/api/setup';
-import { baseUser, db } from '@/tests/db';
+import { baseUser, db, mockTransactionMethod } from '@/tests/db';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ErrorResponse } from '../shared/schemas';
 import type {
@@ -86,8 +86,10 @@ describe('Organization Handlers', () => {
         .spyOn(console, 'error')
         .mockImplementation(() => {});
 
-      const dbSpy = vi.spyOn(db, 'insert').mockImplementationOnce(() => {
-        throw new Error('Database connection failed');
+      const txSpy = mockTransactionMethod(db, 'insert', {
+        1: () => {
+          throw new Error('Failed to insert organization');
+        },
       });
 
       const res = await testApp.request(
@@ -111,7 +113,7 @@ describe('Organization Handlers', () => {
       expect(response.error).toBe('Internal server error');
 
       consoleSpy.mockRestore();
-      dbSpy.mockRestore();
+      txSpy.mockRestore();
     });
   });
 
@@ -231,15 +233,17 @@ describe('Organization Handlers', () => {
         .spyOn(console, 'error')
         .mockImplementation(() => {});
 
-      const dbSpy = vi.spyOn(db, 'delete').mockImplementationOnce(() => {
-        throw new Error('Database connection failed');
-      });
-
       const { organization } = await createOrganization(
         db,
         { name: `Error Delete Test ${uniqueSuffix}` },
         testUserId
       );
+
+      const txSpy = mockTransactionMethod(db, 'delete', {
+        1: () => {
+          throw new Error('Failed to delete memberships');
+        },
+      });
 
       const res = await testApp.request(
         `/api/organizations/${organization.id}`,
@@ -258,7 +262,7 @@ describe('Organization Handlers', () => {
       expect(response.error).toBe('Internal server error');
 
       consoleSpy.mockRestore();
-      dbSpy.mockRestore();
+      txSpy.mockRestore();
     });
   });
 });

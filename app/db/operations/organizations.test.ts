@@ -1,5 +1,5 @@
-import { baseUser, db } from '@/tests/db';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { baseUser, db, mockTransactionMethod } from '@/tests/db';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
   createOrganization,
   deleteOrganization,
@@ -45,6 +45,45 @@ describe('Organization Operations', () => {
       await expect(
         createOrganization(db, { name: orgName }, testUserId)
       ).rejects.toThrow();
+    });
+
+    describe('transaction error handling', () => {
+      it('should throw when first step (insert organization) fails', async () => {
+        const txSpy = mockTransactionMethod(db, 'insert', {
+          1: () => {
+            throw new Error('Failed to insert organization');
+          },
+        });
+
+        await expect(
+          createOrganization(
+            db,
+            { name: `Error Test 1 ${uniqueSuffix}` },
+            testUserId
+          )
+        ).rejects.toThrow('Failed to insert organization');
+
+        txSpy.mockRestore();
+      });
+
+      it('should rollback when second step (insert membership) fails', async () => {
+        const orgName = `Error Test 2 ${uniqueSuffix}`;
+        const txSpy = mockTransactionMethod(db, 'insert', {
+          2: () => {
+            throw new Error('Failed to insert membership');
+          },
+        });
+
+        await expect(
+          createOrganization(db, { name: orgName }, testUserId)
+        ).rejects.toThrow('Failed to insert membership');
+
+        // Verify organization was not created due to transaction rollback
+        const after = await getOrganizationByName(db, orgName);
+        expect(after).toBeNull();
+
+        txSpy.mockRestore();
+      });
     });
   });
 
@@ -188,25 +227,50 @@ describe('Organization Operations', () => {
       ).resolves.not.toThrow();
     });
 
-    it('should throw when database error occurs', async () => {
-      const consoleSpy = vi
-        .spyOn(console, 'error')
-        .mockImplementation(() => {});
-      const dbSpy = vi.spyOn(db, 'delete').mockImplementation(() => {
-        throw new Error('Database connection failed');
+    describe('transaction error handling', () => {
+      it('should throw when first step (delete memberships) fails', async () => {
+        const { organization } = await createOrganization(
+          db,
+          { name: `Error Test 1 ${uniqueSuffix}` },
+          testUserId
+        );
+
+        const txSpy = mockTransactionMethod(db, 'delete', {
+          1: () => {
+            throw new Error('Failed to delete memberships');
+          },
+        });
+
+        await expect(deleteOrganization(db, organization.id)).rejects.toThrow(
+          'Failed to delete memberships'
+        );
+
+        txSpy.mockRestore();
       });
 
-      await expect(
-        deleteOrganization(db, '00000000-0000-0000-0000-000000000000')
-      ).rejects.toThrow('Database connection failed');
+      it('should rollback when second step (delete organization) fails', async () => {
+        const { organization } = await createOrganization(
+          db,
+          { name: `Error Test 2 ${uniqueSuffix}` },
+          testUserId
+        );
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        'Error deleting organization:',
-        expect.any(Error)
-      );
+        const txSpy = mockTransactionMethod(db, 'delete', {
+          2: () => {
+            throw new Error('Failed to delete organization');
+          },
+        });
 
-      consoleSpy.mockRestore();
-      dbSpy.mockRestore();
+        await expect(deleteOrganization(db, organization.id)).rejects.toThrow(
+          'Failed to delete organization'
+        );
+
+        // Verify organization still exists due to transaction rollback
+        const after = await getOrganizationById(db, organization.id);
+        expect(after).toStrictEqual(organization);
+
+        txSpy.mockRestore();
+      });
     });
   });
 });
