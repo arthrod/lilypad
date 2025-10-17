@@ -744,7 +744,12 @@ def closure_inside_decorator_fn() -> str:
 """
     )
     assert closure.dependencies == snapshot(
-        {"lilypad-sdk": {"version": "1.0.0a0", "extras": ["anthropic", "openai"]}}
+        {
+            "lilypad-sdk": {
+                "version": "1.0.0a0",
+                "extras": ["anthropic", "google", "openai"],
+            }
+        }
     )
 
 
@@ -773,7 +778,12 @@ def closure_inside_imported_decorator_fn() -> str:
 """
     )
     assert closure.dependencies == snapshot(
-        {"lilypad-sdk": {"version": "1.0.0a0", "extras": ["anthropic", "openai"]}}
+        {
+            "lilypad-sdk": {
+                "version": "1.0.0a0",
+                "extras": ["anthropic", "google", "openai"],
+            }
+        }
     )
 
 
