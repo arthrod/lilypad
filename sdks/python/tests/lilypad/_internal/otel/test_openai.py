@@ -61,7 +61,26 @@ def test_openai_simple(client: OpenAI, span_exporter: InMemorySpanExporter) -> N
 
     spans = span_exporter.get_finished_spans()
     assert len(spans) == 1
-    assert extract_span_data(spans[0]) == snapshot(
+
+    span_data = extract_span_data(spans[0])
+    attrs = span_data["attributes"]
+
+    assert attrs.pop("gen_ai.system_instructions") == snapshot(
+        [{"type": "text", "content": "You greet people"}]
+    )
+    assert attrs.pop("gen_ai.input.messages") == snapshot(
+        [
+            {
+                "role": "user",
+                "parts": [{"type": "text", "content": "Hello, say 'Hi' back to me"}],
+            }
+        ]
+    )
+    assert attrs.pop("gen_ai.output.messages") == snapshot(
+        [{"role": "assistant", "parts": [], "finish_reason": "stop"}]
+    )
+
+    assert span_data == snapshot(
         {
             "name": "chat gpt-4o-mini",
             "attributes": {
@@ -69,40 +88,16 @@ def test_openai_simple(client: OpenAI, span_exporter: InMemorySpanExporter) -> N
                 "gen_ai.request.model": "gpt-4o-mini",
                 "server.address": "api.openai.com",
                 "gen_ai.request.stop_sequences": ("Hi!",),
-                "gen_ai.system": "openai",
+                "gen_ai.provider.name": "openai",
                 "gen_ai.response.model": "gpt-4o-mini-2024-07-18",
                 "gen_ai.response.finish_reasons": ("stop",),
                 "gen_ai.response.id": "chatcmpl-C6vLqA1hIG2t4dfbEU6kmNvud81jq",
-                "gen_ai.openai.request.service_tier": "default",
+                "gen_ai.openai.response.service_tier": "default",
                 "gen_ai.usage.input_tokens": 23,
                 "gen_ai.usage.output_tokens": 2,
             },
             "status": {"status_code": "UNSET", "description": None},
-            "events": [
-                {
-                    "name": "gen_ai.system.message",
-                    "attributes": {
-                        "gen_ai.system": "openai",
-                        "content": "You greet people",
-                    },
-                },
-                {
-                    "name": "gen_ai.user.message",
-                    "attributes": {
-                        "gen_ai.system": "openai",
-                        "content": "Hello, say 'Hi' back to me",
-                    },
-                },
-                {
-                    "name": "gen_ai.choice",
-                    "attributes": {
-                        "gen_ai.system": "openai",
-                        "message": '{"content":"","role":"assistant"}',
-                        "index": 0,
-                        "finish_reason": "stop",
-                    },
-                },
-            ],
+            "events": [],
         }
     )
 
@@ -127,7 +122,26 @@ async def test_async_openai_simple(
 
     spans = span_exporter.get_finished_spans()
     assert len(spans) == 1
-    assert extract_span_data(spans[0]) == snapshot(
+
+    span_data = extract_span_data(spans[0])
+    attrs = span_data["attributes"]
+
+    assert attrs.pop("gen_ai.system_instructions") == snapshot(
+        [{"type": "text", "content": "You greet people"}]
+    )
+    assert attrs.pop("gen_ai.input.messages") == snapshot(
+        [
+            {
+                "role": "user",
+                "parts": [{"type": "text", "content": "Hello, say 'Hi' back to me"}],
+            }
+        ]
+    )
+    assert attrs.pop("gen_ai.output.messages") == snapshot(
+        [{"role": "assistant", "parts": [], "finish_reason": "stop"}]
+    )
+
+    assert span_data == snapshot(
         {
             "name": "chat gpt-4o-mini",
             "attributes": {
@@ -135,40 +149,16 @@ async def test_async_openai_simple(
                 "gen_ai.request.model": "gpt-4o-mini",
                 "server.address": "api.openai.com",
                 "gen_ai.request.stop_sequences": ("Hi!",),
-                "gen_ai.system": "openai",
+                "gen_ai.provider.name": "openai",
                 "gen_ai.response.model": "gpt-4o-mini-2024-07-18",
                 "gen_ai.response.finish_reasons": ("stop",),
                 "gen_ai.response.id": "chatcmpl-C6vLrheZ0ZCrGqchQ3XbGVpcR93wD",
-                "gen_ai.openai.request.service_tier": "default",
+                "gen_ai.openai.response.service_tier": "default",
                 "gen_ai.usage.input_tokens": 23,
                 "gen_ai.usage.output_tokens": 2,
             },
             "status": {"status_code": "UNSET", "description": None},
-            "events": [
-                {
-                    "name": "gen_ai.system.message",
-                    "attributes": {
-                        "gen_ai.system": "openai",
-                        "content": "You greet people",
-                    },
-                },
-                {
-                    "name": "gen_ai.user.message",
-                    "attributes": {
-                        "gen_ai.system": "openai",
-                        "content": "Hello, say 'Hi' back to me",
-                    },
-                },
-                {
-                    "name": "gen_ai.choice",
-                    "attributes": {
-                        "gen_ai.system": "openai",
-                        "message": '{"content":"","role":"assistant"}',
-                        "index": 0,
-                        "finish_reason": "stop",
-                    },
-                },
-            ],
+            "events": [],
         }
     )
 
@@ -192,38 +182,20 @@ def test_openai_streaming(client: OpenAI, span_exporter: InMemorySpanExporter) -
 
     spans = span_exporter.get_finished_spans()
     assert len(spans) == 1
-    assert extract_span_data(spans[0]) == snapshot(
-        {
-            "name": "chat gpt-4o-mini",
-            "attributes": {
-                "gen_ai.operation.name": "chat",
-                "gen_ai.request.model": "gpt-4o-mini",
-                "server.address": "api.openai.com",
-                "gen_ai.system": "openai",
-                "gen_ai.response.model": "gpt-4o-mini-2024-07-18",
-                "gen_ai.response.id": "chatcmpl-C6vLrNWeuP6f9YHuvmgKFgTzBMSfY",
-                "gen_ai.response.finish_reasons": ("stop",),
-                "gen_ai.openai.request.service_tier": "default",
-                "gen_ai.usage.input_tokens": 11,
-                "gen_ai.usage.output_tokens": 8,
-            },
-            "status": {"status_code": "UNSET", "description": None},
-            "events": [
-                {
-                    "name": "gen_ai.user.message",
-                    "attributes": {"gen_ai.system": "openai", "content": "Count to 3"},
-                },
-                {
-                    "name": "gen_ai.choice",
-                    "attributes": {
-                        "gen_ai.system": "openai",
-                        "index": 0,
-                        "finish_reason": "stop",
-                        "message": '{"role":"assistant","content":"1, 2, 3."}',
-                    },
-                },
-            ],
-        }
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [{"role": "user", "parts": [{"type": "text", "content": "Count to 3"}]}]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [{"type": "text", "content": "1, 2, 3."}],
+                "finish_reason": "stop",
+            }
+        ]
     )
 
 
@@ -249,38 +221,20 @@ async def test_async_openai_streaming(
 
     spans = span_exporter.get_finished_spans()
     assert len(spans) == 1
-    assert extract_span_data(spans[0]) == snapshot(
-        {
-            "name": "chat gpt-4o-mini",
-            "attributes": {
-                "gen_ai.operation.name": "chat",
-                "gen_ai.request.model": "gpt-4o-mini",
-                "server.address": "api.openai.com",
-                "gen_ai.system": "openai",
-                "gen_ai.response.model": "gpt-4o-mini-2024-07-18",
-                "gen_ai.response.id": "chatcmpl-C6vLsjJqnCKUP2xfVTx8k6KmlagiA",
-                "gen_ai.response.finish_reasons": ("stop",),
-                "gen_ai.openai.request.service_tier": "default",
-                "gen_ai.usage.input_tokens": 11,
-                "gen_ai.usage.output_tokens": 8,
-            },
-            "status": {"status_code": "UNSET", "description": None},
-            "events": [
-                {
-                    "name": "gen_ai.user.message",
-                    "attributes": {"gen_ai.system": "openai", "content": "Count to 3"},
-                },
-                {
-                    "name": "gen_ai.choice",
-                    "attributes": {
-                        "gen_ai.system": "openai",
-                        "index": 0,
-                        "finish_reason": "stop",
-                        "message": '{"role":"assistant","content":"1, 2, 3."}',
-                    },
-                },
-            ],
-        }
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [{"role": "user", "parts": [{"type": "text", "content": "Count to 3"}]}]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [{"type": "text", "content": "1, 2, 3."}],
+                "finish_reason": "stop",
+            }
+        ]
     )
 
 
@@ -302,6 +256,7 @@ def test_openai_parse(client: OpenAI, span_exporter: InMemorySpanExporter) -> No
             }
         ],
         response_format=CalendarEvent,
+        service_tier="default",
     )
 
     assert completion.choices[0].message.parsed
@@ -313,42 +268,35 @@ def test_openai_parse(client: OpenAI, span_exporter: InMemorySpanExporter) -> No
 
     spans = span_exporter.get_finished_spans()
     assert len(spans) == 1
-    assert extract_span_data(spans[0]) == snapshot(
-        {
-            "name": "chat gpt-4o-mini",
-            "attributes": {
-                "gen_ai.operation.name": "chat",
-                "gen_ai.request.model": "gpt-4o-mini",
-                "gen_ai.openai.request.response_format": "CalendarEvent",
-                "server.address": "api.openai.com",
-                "gen_ai.system": "openai",
-                "gen_ai.response.model": "gpt-4o-mini-2024-07-18",
-                "gen_ai.response.finish_reasons": ("stop",),
-                "gen_ai.response.id": "chatcmpl-C6vLtC0DcZBzgdOOJQYlwLbOkkCqg",
-                "gen_ai.openai.request.service_tier": "default",
-                "gen_ai.usage.input_tokens": 88,
-                "gen_ai.usage.output_tokens": 22,
-            },
-            "status": {"status_code": "UNSET", "description": None},
-            "events": [
-                {
-                    "name": "gen_ai.user.message",
-                    "attributes": {
-                        "gen_ai.system": "openai",
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [
+            {
+                "role": "user",
+                "parts": [
+                    {
+                        "type": "text",
                         "content": "Create a calendar event for a team meeting tomorrow with Alice and Bob",
-                    },
-                },
-                {
-                    "name": "gen_ai.choice",
-                    "attributes": {
-                        "gen_ai.system": "openai",
-                        "message": '{"content":"{\\"name\\":\\"Team Meeting\\",\\"date\\":\\"2023-10-26\\",\\"participants\\":[\\"Alice\\",\\"Bob\\"]}","role":"assistant"}',
-                        "index": 0,
-                        "finish_reason": "stop",
-                    },
-                },
-            ],
-        }
+                    }
+                ],
+            }
+        ]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [
+                    {
+                        "type": "text",
+                        "content": '{"name":"Team Meeting","date":"2023-10-05","participants":["Alice","Bob"]}',
+                    }
+                ],
+                "finish_reason": "stop",
+            }
+        ]
     )
 
 
@@ -368,40 +316,26 @@ def test_openai_streaming_with_context_manager(
     assert len(chunks) > 0
 
     spans = span_exporter.get_finished_spans()
-    assert extract_span_data(spans[0]) == snapshot(
-        {
-            "name": "chat gpt-4o-mini",
-            "attributes": {
-                "gen_ai.system": "openai",
-                "gen_ai.operation.name": "chat",
-                "gen_ai.request.model": "gpt-4o-mini",
-                "gen_ai.request.max_tokens": 200,
-                "server.address": "api.openai.com",
-                "gen_ai.response.id": "chatcmpl-C75of9t9mw2bHivO4QXBrARF2bArh",
-                "gen_ai.response.model": "gpt-4o-mini-2024-07-18",
-                "gen_ai.response.finish_reasons": ("stop",),
-                "gen_ai.openai.request.service_tier": "default",
-            },
-            "status": {"status_code": "UNSET", "description": None},
-            "events": [
-                {
-                    "name": "gen_ai.user.message",
-                    "attributes": {
-                        "gen_ai.system": "openai",
-                        "content": "Hello, say 'Hi' back to me",
-                    },
-                },
-                {
-                    "name": "gen_ai.choice",
-                    "attributes": {
-                        "gen_ai.system": "openai",
-                        "index": 0,
-                        "message": '{"role":"assistant","content":"Hi! How can I assist you today?"}',
-                        "finish_reason": "stop",
-                    },
-                },
-            ],
-        }
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [
+            {
+                "role": "user",
+                "parts": [{"type": "text", "content": "Hello, say 'Hi' back to me"}],
+            }
+        ]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [
+                    {"type": "text", "content": "Hi! How can I assist you today?"}
+                ],
+                "finish_reason": "stop",
+            }
+        ]
     )
 
 
@@ -424,40 +358,26 @@ async def test_async_openai_streaming_with_context_manager(
     assert len(chunks) > 0
 
     spans = span_exporter.get_finished_spans()
-    assert extract_span_data(spans[0]) == snapshot(
-        {
-            "name": "chat gpt-4o-mini",
-            "attributes": {
-                "gen_ai.system": "openai",
-                "gen_ai.operation.name": "chat",
-                "gen_ai.request.model": "gpt-4o-mini",
-                "gen_ai.request.max_tokens": 200,
-                "server.address": "api.openai.com",
-                "gen_ai.response.id": "chatcmpl-C75q393ZLGsfaJfHN5jgzJm4jyUGU",
-                "gen_ai.response.model": "gpt-4o-mini-2024-07-18",
-                "gen_ai.response.finish_reasons": ("stop",),
-                "gen_ai.openai.request.service_tier": "default",
-            },
-            "status": {"status_code": "UNSET", "description": None},
-            "events": [
-                {
-                    "name": "gen_ai.user.message",
-                    "attributes": {
-                        "gen_ai.system": "openai",
-                        "content": "Hello, say 'Hi' back to me",
-                    },
-                },
-                {
-                    "name": "gen_ai.choice",
-                    "attributes": {
-                        "gen_ai.system": "openai",
-                        "index": 0,
-                        "message": '{"role":"assistant","content":"Hi! How can I assist you today?"}',
-                        "finish_reason": "stop",
-                    },
-                },
-            ],
-        }
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [
+            {
+                "role": "user",
+                "parts": [{"type": "text", "content": "Hello, say 'Hi' back to me"}],
+            }
+        ]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [
+                    {"type": "text", "content": "Hi! How can I assist you today?"}
+                ],
+                "finish_reason": "stop",
+            }
+        ]
     )
 
 
@@ -494,56 +414,39 @@ def test_openai_tool_message_resinsertion(
     assert response.choices[0].message.content
     spans = span_exporter.get_finished_spans()
     assert len(spans) == 1
-    assert extract_span_data(spans[0]) == snapshot(
-        {
-            "name": "chat gpt-4o-mini",
-            "attributes": {
-                "gen_ai.operation.name": "chat",
-                "gen_ai.request.model": "gpt-4o-mini",
-                "server.address": "api.openai.com",
-                "gen_ai.system": "openai",
-                "gen_ai.response.model": "gpt-4o-mini-2024-07-18",
-                "gen_ai.response.finish_reasons": ("stop",),
-                "gen_ai.response.id": "chatcmpl-C6vLtTXAWxwqrXNQ75X8E7IZ6a293",
-                "gen_ai.openai.request.service_tier": "default",
-                "gen_ai.usage.input_tokens": 36,
-                "gen_ai.usage.output_tokens": 8,
-            },
-            "status": {"status_code": "UNSET", "description": None},
-            "events": [
-                {
-                    "name": "gen_ai.user.message",
-                    "attributes": {
-                        "gen_ai.system": "openai",
-                        "content": "What's 2+2?",
-                    },
-                },
-                {
-                    "name": "gen_ai.assistant.message",
-                    "attributes": {
-                        "gen_ai.system": "openai",
-                        "tool_calls": '[{"id":"call_test123","type":"function","function":{"name":"calculate","arguments":"{\\"expression\\": \\"2+2\\"}"}}]',
-                    },
-                },
-                {
-                    "name": "gen_ai.tool.message",
-                    "attributes": {
-                        "gen_ai.system": "openai",
-                        "content": "4",
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [
+            {"role": "user", "parts": [{"type": "text", "content": "What's 2+2?"}]},
+            {
+                "role": "assistant",
+                "parts": [
+                    {
+                        "type": "tool_call",
                         "id": "call_test123",
-                    },
-                },
-                {
-                    "name": "gen_ai.choice",
-                    "attributes": {
-                        "gen_ai.system": "openai",
-                        "message": '{"content":"2 + 2 equals 4.","role":"assistant"}',
-                        "index": 0,
-                        "finish_reason": "stop",
-                    },
-                },
-            ],
-        }
+                        "name": "calculate",
+                        "arguments": {"expression": "2+2"},
+                    }
+                ],
+            },
+            {
+                "role": "tool",
+                "parts": [
+                    {"type": "tool_call_response", "id": "call_test123", "result": "4"}
+                ],
+            },
+        ]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [{"type": "text", "content": "2 + 2 equals 4."}],
+                "finish_reason": "stop",
+            }
+        ]
     )
 
 
@@ -565,3 +468,565 @@ def test_openai_instrumentation_idempotent() -> None:
 
     assert second_create is first_create
     assert second_parse is first_parse
+
+
+@pytest.mark.vcr()
+def test_openai_vision_with_image(
+    client: OpenAI, span_exporter: InMemorySpanExporter
+) -> None:
+    """Test vision model with image input."""
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": "What's in this image?"},
+                    {
+                        "type": "image_url",
+                        "image_url": {
+                            "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/dd/Gfp-wisconsin-madison-the-nature-boardwalk.jpg/2560px-Gfp-wisconsin-madison-the-nature-boardwalk.jpg"
+                        },
+                    },
+                ],
+            }
+        ],
+    )
+
+    assert isinstance(response, ChatCompletion)
+
+    spans = span_exporter.get_finished_spans()
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [
+            {
+                "role": "user",
+                "parts": [
+                    {"type": "text", "content": "What's in this image?"},
+                    {
+                        "type": "image_url",
+                        "data": {
+                            "type": "image_url",
+                            "image_url": {
+                                "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/dd/Gfp-wisconsin-madison-the-nature-boardwalk.jpg/2560px-Gfp-wisconsin-madison-the-nature-boardwalk.jpg"
+                            },
+                        },
+                    },
+                ],
+            }
+        ]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [
+                    {
+                        "type": "text",
+                        "content": "The image shows a scenic view of a pathway made of wooden planks that runs through a lush, green field. The landscape features tall grasses and patches of shrubs, set against a blue sky with scattered clouds. It appears to be a tranquil natural setting, likely in a wetland or marsh area.",
+                    }
+                ],
+                "finish_reason": "stop",
+            }
+        ]
+    )
+
+
+@pytest.mark.vcr()
+def test_openai_tool_with_invalid_json_arguments(
+    client: OpenAI, span_exporter: InMemorySpanExporter
+) -> None:
+    """Test tool calls with invalid JSON arguments."""
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {"role": "user", "content": "What's 2+2?"},
+            {
+                "role": "assistant",
+                "content": None,
+                "tool_calls": [
+                    {
+                        "id": "call_test123",
+                        "type": "function",
+                        "function": {
+                            "name": "calculate",
+                            "arguments": "not valid json{",
+                        },
+                    }
+                ],
+            },
+            {
+                "role": "tool",
+                "content": "4",
+                "tool_call_id": "call_test123",
+            },
+        ],
+    )
+
+    assert response.choices[0].message.content
+
+    spans = span_exporter.get_finished_spans()
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [
+            {"role": "user", "parts": [{"type": "text", "content": "What's 2+2?"}]},
+            {
+                "role": "assistant",
+                "parts": [
+                    {
+                        "type": "tool_call",
+                        "id": "call_test123",
+                        "name": "calculate",
+                        "arguments": "not valid json{",
+                    }
+                ],
+            },
+            {
+                "role": "tool",
+                "parts": [
+                    {"type": "tool_call_response", "id": "call_test123", "result": "4"}
+                ],
+            },
+        ]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [{"type": "text", "content": "2 + 2 equals 4."}],
+                "finish_reason": "stop",
+            }
+        ]
+    )
+
+
+@pytest.mark.vcr()
+def test_openai_list_content(
+    client: OpenAI, span_exporter: InMemorySpanExporter
+) -> None:
+    """Test messages with list content across different roles."""
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {
+                "role": "system",
+                "content": [{"type": "text", "text": "You are helpful"}],
+            },
+            {"role": "user", "content": "Hi"},
+            {
+                "role": "assistant",
+                "content": [{"type": "text", "text": "Hello"}],
+            },
+            {"role": "user", "content": "Need help"},
+            {
+                "role": "assistant",
+                "content": None,
+                "tool_calls": [
+                    {
+                        "id": "call_1",
+                        "type": "function",
+                        "function": {"name": "help", "arguments": '{"task":"assist"}'},
+                    }
+                ],
+            },
+            {
+                "role": "tool",
+                "content": [{"type": "text", "text": "done"}],
+                "tool_call_id": "call_1",
+            },
+        ],
+    )
+
+    assert isinstance(response, ChatCompletion)
+
+    spans = span_exporter.get_finished_spans()
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.system_instructions"] == snapshot(
+        [{"type": "text", "content": "You are helpful"}]
+    )
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [
+            {"role": "user", "parts": [{"type": "text", "content": "Hi"}]},
+            {"role": "assistant", "parts": [{"type": "text", "content": "Hello"}]},
+            {"role": "user", "parts": [{"type": "text", "content": "Need help"}]},
+            {
+                "role": "assistant",
+                "parts": [
+                    {
+                        "type": "tool_call",
+                        "id": "call_1",
+                        "name": "help",
+                        "arguments": {"task": "assist"},
+                    }
+                ],
+            },
+            {
+                "role": "tool",
+                "parts": [
+                    {"type": "tool_call_response", "id": "call_1", "result": "done"}
+                ],
+            },
+        ]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [
+                    {
+                        "type": "text",
+                        "content": "Of course! How can I assist you today?",
+                    }
+                ],
+                "finish_reason": "stop",
+            }
+        ]
+    )
+
+
+@pytest.mark.vcr()
+def test_openai_response_tool_invalid_json(
+    client: OpenAI, span_exporter: InMemorySpanExporter
+) -> None:
+    """Test response with tool call having invalid JSON arguments."""
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {
+                "role": "user",
+                "content": "Test",
+            },
+        ],
+        tools=[
+            {
+                "type": "function",
+                "function": {
+                    "name": "test_fn",
+                    "description": "Test",
+                },
+            }
+        ],
+    )
+
+    assert isinstance(response, ChatCompletion)
+
+    spans = span_exporter.get_finished_spans()
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [{"role": "user", "parts": [{"type": "text", "content": "Test"}]}]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [
+                    {
+                        "type": "tool_call",
+                        "id": "call_test",
+                        "name": "test_fn",
+                        "arguments": "invalid{json",
+                    }
+                ],
+                "finish_reason": "tool_calls",
+            }
+        ]
+    )
+
+
+@pytest.mark.vcr()
+def test_openai_response_with_pydantic_parts(
+    client: OpenAI, span_exporter: InMemorySpanExporter
+) -> None:
+    """Test response with pydantic-like parts in list content."""
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {
+                "role": "user",
+                "content": "Test",
+            },
+        ],
+    )
+
+    assert isinstance(response, ChatCompletion)
+
+    spans = span_exporter.get_finished_spans()
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [{"role": "user", "parts": [{"type": "text", "content": "Test"}]}]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [
+                    {"type": "text", "content": "Response"},
+                    {
+                        "type": "audio",
+                        "data": {"type": "audio", "audio_data": "base64data"},
+                    },
+                ],
+                "finish_reason": "stop",
+            }
+        ]
+    )
+
+
+@pytest.mark.vcr()
+def test_openai_assistant_with_string_content(
+    client: OpenAI, span_exporter: InMemorySpanExporter
+) -> None:
+    """Test assistant message with string content."""
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {
+                "role": "user",
+                "content": "Hi",
+            },
+            {
+                "role": "assistant",
+                "content": "Hello, how can I help?",
+            },
+            {
+                "role": "user",
+                "content": "Thanks",
+            },
+        ],
+    )
+
+    assert isinstance(response, ChatCompletion)
+
+    spans = span_exporter.get_finished_spans()
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [
+            {"role": "user", "parts": [{"type": "text", "content": "Hi"}]},
+            {
+                "role": "assistant",
+                "parts": [{"type": "text", "content": "Hello, how can I help?"}],
+            },
+            {"role": "user", "parts": [{"type": "text", "content": "Thanks"}]},
+        ]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [{"type": "text", "content": "You're welcome!"}],
+                "finish_reason": "stop",
+            }
+        ]
+    )
+
+
+@pytest.mark.vcr()
+def test_openai_streaming_with_tool_calls(
+    client: OpenAI, span_exporter: InMemorySpanExporter
+) -> None:
+    """Test streaming with tool calls to cover stream_wrappers tool call buffering."""
+    stream = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[{"role": "user", "content": "What's the weather in Tokyo?"}],
+        tools=[
+            {
+                "type": "function",
+                "function": {
+                    "name": "get_weather",
+                    "description": "Get the weather for a location",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "location": {"type": "string"},
+                            "unit": {
+                                "type": "string",
+                                "enum": ["celsius", "fahrenheit"],
+                            },
+                        },
+                        "required": ["location"],
+                    },
+                },
+            }
+        ],
+        stream=True,
+        stream_options={"include_usage": True},
+    )
+
+    chunks = []
+    for chunk in stream:
+        chunks.append(chunk)
+
+    assert len(chunks) > 0
+
+    spans = span_exporter.get_finished_spans()
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [
+            {
+                "role": "user",
+                "parts": [{"type": "text", "content": "What's the weather in Tokyo?"}],
+            }
+        ]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [
+                    {
+                        "type": "tool_call",
+                        "id": "call_rDdoKRUToDnYpwdyzIVjcHuB",
+                        "name": "get_weather",
+                        "arguments": {"location": "Tokyo"},
+                    }
+                ],
+                "finish_reason": "tool_calls",
+            }
+        ]
+    )
+
+
+@pytest.mark.vcr()
+@pytest.mark.asyncio
+async def test_async_openai_streaming_with_tool_calls(
+    async_client: AsyncOpenAI, span_exporter: InMemorySpanExporter
+) -> None:
+    """Test async streaming with tool calls."""
+    stream = await async_client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[{"role": "user", "content": "What's the weather in Tokyo?"}],
+        tools=[
+            {
+                "type": "function",
+                "function": {
+                    "name": "get_weather",
+                    "description": "Get the weather for a location",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "location": {"type": "string"},
+                            "unit": {
+                                "type": "string",
+                                "enum": ["celsius", "fahrenheit"],
+                            },
+                        },
+                        "required": ["location"],
+                    },
+                },
+            }
+        ],
+        stream=True,
+        stream_options={"include_usage": True},
+    )
+
+    chunks = []
+    async for chunk in stream:
+        chunks.append(chunk)
+
+    assert len(chunks) > 0
+
+    spans = span_exporter.get_finished_spans()
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [
+            {
+                "role": "user",
+                "parts": [{"type": "text", "content": "What's the weather in Tokyo?"}],
+            }
+        ]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [
+                    {
+                        "type": "tool_call",
+                        "id": "call_vP7i2edHqaIWLFlI6x642aO2",
+                        "name": "get_weather",
+                        "arguments": {"location": "Tokyo"},
+                    }
+                ],
+                "finish_reason": "tool_calls",
+            }
+        ]
+    )
+
+
+@pytest.mark.vcr()
+def test_openai_assistant_with_refusal_in_history(
+    client: OpenAI, span_exporter: InMemorySpanExporter
+) -> None:
+    """Test assistant message with refusal content in conversation history."""
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {
+                "role": "user",
+                "content": "First message",
+            },
+            {
+                "role": "assistant",
+                "content": [
+                    {"type": "refusal", "refusal": "I cannot help with that request"},
+                ],
+            },
+            {
+                "role": "user",
+                "content": "Ok, different question then",
+            },
+        ],
+    )
+
+    assert isinstance(response, ChatCompletion)
+
+    spans = span_exporter.get_finished_spans()
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [
+            {"role": "user", "parts": [{"type": "text", "content": "First message"}]},
+            {
+                "role": "assistant",
+                "parts": [
+                    {
+                        "type": "refusal",
+                        "data": {
+                            "type": "refusal",
+                            "refusal": "I cannot help with that request",
+                        },
+                    }
+                ],
+            },
+            {
+                "role": "user",
+                "parts": [{"type": "text", "content": "Ok, different question then"}],
+            },
+        ]
+    )

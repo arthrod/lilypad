@@ -15,6 +15,7 @@
 #
 # Modifications copyright (C) 2025 Mirascope
 
+import json
 import logging
 from abc import ABC
 from collections.abc import AsyncIterator, Iterator
@@ -27,18 +28,17 @@ from opentelemetry.trace import Span, Status, StatusCode
 from .types import (
     AsyncStream,
     ChoiceDelta,
-    ChoiceEvent,
     ChunkT,
     ContravariantChunkT,
-    FunctionCall,
     GenAIResponseAttributes,
-    Message,
-    SpanEvent,
+    OutputMessage,
+    OutputMessagePart,
+    OutputTextPart,
     Stream,
     StreamT,
-    ToolCall,
     ToolCallDelta,
     ToolCallDeltaProtocol,
+    ToolCallPart,
 )
 
 logger = logging.getLogger(__name__)
@@ -58,79 +58,83 @@ class _ToolCallBuffer:
         """Append arguments to the tool call buffer."""
         self.arguments += arguments
 
-    def dump(self) -> ToolCall:
-        """Returns the accumulated tool call data as a `ToolCall`."""
-        return ToolCall(
-            id=self.tool_call_id,
-            type="function",
-            function=FunctionCall(name=self.function_name, arguments=self.arguments),
-        )
-
 
 class _ChoiceBuffer:
     """Buffer for accumulating streaming choice content."""
 
     __slots__ = (
-        "system",
         "index",
         "finish_reason",
-        "content",
-        "tool_calls_buffers",
+        "parts",
+        "tool_calls_by_index",
     )
 
-    def __init__(self, system: str, index: int) -> None:
+    def __init__(self, index: int) -> None:
         """Initialize a choice buffer with the given index."""
-        self.system = system
         self.index = index
         self.finish_reason: str | None = None
-        self.content: str = ""
-        self.tool_calls_buffers: list[_ToolCallBuffer | None] = []
+        self.parts: list[str | _ToolCallBuffer] = []
+        self.tool_calls_by_index: dict[int, _ToolCallBuffer] = {}
 
     def append_content(self, content: str) -> None:
-        """Append text content to the buffer."""
-        self.content += content
+        """Append text content to the buffer, preserving order with tool calls."""
+        if self.parts and isinstance(self.parts[-1], str):
+            self.parts[-1] += content
+        else:
+            self.parts.append(content)
 
     def append_tool_call(
         self, tool_call: ToolCallDelta | ToolCallDeltaProtocol
     ) -> None:
-        """Append a tool call to the buffer.
+        """Append a tool call to the buffer, preserving order with text content.
 
         Note: This accepts any object to support multiple providers.
         Each provider should ensure the tool_call has the expected structure.
         """
-        index = getattr(tool_call, "index", 0)
-
-        # make sure we have enough tool call buffers
-        for _ in range(len(self.tool_calls_buffers), index + 1):
-            self.tool_calls_buffers.append(None)
-
         if not tool_call.function:  # pragma: no cover
             return
 
-        if not (buffer := self.tool_calls_buffers[index]):
+        index = getattr(tool_call, "index", 0)
+
+        if index in self.tool_calls_by_index:
+            buffer = self.tool_calls_by_index[index]
+        else:
             buffer = _ToolCallBuffer(
                 self.index, tool_call.id or "", tool_call.function.name or ""
             )
-            self.tool_calls_buffers[index] = buffer
+            self.tool_calls_by_index[index] = buffer
+            self.parts.append(buffer)
 
         buffer.append_arguments(tool_call.function.arguments or "")
 
-    def dump(self) -> SpanEvent:
-        """Returns the accumulated choice data as a span event."""
-        message: Message = {"role": "assistant"}
-        if self.content:
-            message["content"] = self.content
-        tool_calls = [
-            buffer.dump() for buffer in self.tool_calls_buffers if buffer
-        ] or None
-        choice_event = ChoiceEvent(
-            system=self.system,
-            index=self.index,
-            message=message,
+    def to_output_message(self) -> OutputMessage:
+        """Returns the accumulated choice data as an OutputMessage, preserving order."""
+        output_parts: list[OutputMessagePart] = []
+
+        for part in self.parts:
+            if isinstance(part, str):
+                output_parts.append(
+                    OutputTextPart(
+                        type="text",
+                        content=part,
+                    )
+                )
+            else:
+                arguments = json.loads(part.arguments)
+                output_parts.append(
+                    ToolCallPart(
+                        type="tool_call",
+                        id=part.tool_call_id,
+                        name=part.function_name,
+                        arguments=arguments,
+                    )
+                )
+
+        return OutputMessage(
+            role="assistant",
+            parts=output_parts,
             finish_reason=self.finish_reason,
-            tool_calls=tool_calls,
         )
-        return choice_event.dump()
 
 
 class _ProcessChunk(Protocol[ContravariantChunkT]):
@@ -196,9 +200,7 @@ class _BaseStreamWrapper(ABC, Generic[ChunkT, StreamT]):
         self.response_attributes.update(response_attributes)
         for delta in choice_deltas:
             while len(self.choice_buffers) <= delta.index:
-                self.choice_buffers.append(
-                    _ChoiceBuffer(delta.system, len(self.choice_buffers))
-                )
+                self.choice_buffers.append(_ChoiceBuffer(len(self.choice_buffers)))
 
             if delta.finish_reason:
                 self.choice_buffers[delta.index].finish_reason = delta.finish_reason
@@ -210,9 +212,11 @@ class _BaseStreamWrapper(ABC, Generic[ChunkT, StreamT]):
     def _cleanup(self) -> None:
         """Clean up resources and finalize the span."""
         if self._span_started:
+            output_messages = [
+                buffer.to_output_message() for buffer in self.choice_buffers
+            ]
+            self.response_attributes.GEN_AI_OUTPUT_MESSAGES = output_messages
             self.span.set_attributes(self.response_attributes.dump())
-            for buffer in self.choice_buffers:
-                self.span.add_event(**buffer.dump())
             self.span.end()
             self._span_started = False
 

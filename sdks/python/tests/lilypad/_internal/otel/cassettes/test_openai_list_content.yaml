@@ -1,0 +1,82 @@
+interactions:
+- request:
+    body: '{"messages":[{"role":"system","content":[{"type":"text","text":"You are
+      helpful"}]},{"role":"user","content":"Hi"},{"role":"assistant","content":[{"type":"text","text":"Hello"}]},{"role":"user","content":"Need
+      help"},{"role":"assistant","content":null,"tool_calls":[{"id":"call_1","type":"function","function":{"name":"help","arguments":"{\"task\":\"assist\"}"}}]},{"role":"tool","content":[{"type":"text","text":"done"}],"tool_call_id":"call_1"}],"model":"gpt-4o-mini"}'
+    headers:
+      content-length:
+      - '470'
+      content-type:
+      - application/json
+      x-stainless-async:
+      - 'false'
+      x-stainless-lang:
+      - python
+      x-stainless-package-version:
+      - 1.98.0
+      x-stainless-read-timeout:
+      - '600'
+      x-stainless-retry-count:
+      - '0'
+      x-stainless-runtime:
+      - CPython
+    method: POST
+    uri: https://api.openai.com/v1/chat/completions
+  response:
+    body:
+      string: !!binary |
+        H4sIAAAAAAAAAwAAAP//jFLLbtswELzrK7Y8W4WcWHbsS4EGyOvQ9hoUgcCQK5kpxSXIVVsj8L8X
+        lGxLbhOgFx12dkYzw33NAITRYgNCbSWr1tv8+ttlWV5Tc3P/5SVcqtvP3WMs/bp7eNxxLWaJQc8v
+        qPjI+qio9RbZkBtgFVAyJtX5alkUV8tite6BljTaRGs85wvKW+NMflFcLPJilc+vDuwtGYVRbOB7
+        BgDw2n+TT6fxt9hAMTtOWoxRNig2pyUAEcimiZAxmsjSsZiNoCLH6HrrX2tQ1IWIH+COfoGSDu5h
+        IMGOOmDScvdpSg5Yd1GmAK6zdgJI54hlKqC3/XRA9iejlhof6Dn+RRW1cSZuq4AykkumIpMXPbrP
+        AJ76QrqzjMIHaj1XTD+w/91iNciJ8RlGcH4oSzCxtOO8PJLO1CqNLI2Nk0KFkmqLemSO7ctOG5oA
+        2STzv2be0h5yG9f8j/wIKIWeUVc+oDbqPPC4FjAd6Xtrp457wyJi+GkUVmwwpHfQWMvODqcj4i4y
+        tlVtXIPBBzPcT+2rclnIeolluRbZPvsDAAD//wMALLwbhE0DAAA=
+    headers:
+      Connection:
+      - keep-alive
+      Content-Encoding:
+      - gzip
+      Content-Type:
+      - application/json
+      Date:
+      - Fri, 10 Oct 2025 08:48:00 GMT
+      Server:
+      - cloudflare
+      Strict-Transport-Security:
+      - max-age=31536000; includeSubDomains; preload
+      Transfer-Encoding:
+      - chunked
+      X-Content-Type-Options:
+      - nosniff
+      access-control-expose-headers:
+      - X-Request-ID
+      alt-svc:
+      - h3=":443"; ma=86400
+      cf-cache-status:
+      - DYNAMIC
+      openai-processing-ms:
+      - '775'
+      openai-version:
+      - '2020-10-01'
+      x-envoy-upstream-service-time:
+      - '1252'
+      x-openai-proxy-wasm:
+      - v0.1
+      x-ratelimit-limit-requests:
+      - '5000'
+      x-ratelimit-limit-tokens:
+      - '4000000'
+      x-ratelimit-remaining-requests:
+      - '4999'
+      x-ratelimit-remaining-tokens:
+      - '3999984'
+      x-ratelimit-reset-requests:
+      - 12ms
+      x-ratelimit-reset-tokens:
+      - 0s
+    status:
+      code: 200
+      message: OK
+version: 1

@@ -22,11 +22,11 @@ classifiers = [
 dependencies = [
     "httpx>=0.28.1",
     "libcst>=1.0.0",
-    "opentelemetry-api>=1.36.0",
+    "opentelemetry-api>=1.37.0",
     "opentelemetry-instrumentation>=0.57b0",
-    "opentelemetry-propagator-b3>=1.36.0",
-    "opentelemetry-propagator-jaeger>=1.36.0",
-    "opentelemetry-sdk>=1.36.0",
+    "opentelemetry-propagator-b3>=1.37.0",
+    "opentelemetry-propagator-jaeger>=1.37.0",
+    "opentelemetry-sdk>=1.37.0",
     "orjson>=3.10.0",
     "packaging>=20.0",
     "pydantic>=2.8.0",
@@ -193,7 +193,7 @@ exclude_lines = [
     "raise NotImplementedError",
     "pass",
     "except ImportError:",
-    "\\.\\.\\."
+    "\\.\\.\\.",
 ]
 exclude_also = ["@overload", "@abstractmethod", "if TYPE_CHECKING:"]
 precision = 2

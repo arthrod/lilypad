@@ -3,20 +3,10 @@ interactions:
     body: '{"messages":[{"role":"user","content":"Create a calendar event for a team
       meeting tomorrow with Alice and Bob"}],"model":"gpt-4o-mini","response_format":{"type":"json_schema","json_schema":{"schema":{"properties":{"name":{"title":"Name","type":"string"},"date":{"title":"Date","type":"string"},"participants":{"items":{"type":"string"},"title":"Participants","type":"array"}},"required":["name","date","participants"],"title":"CalendarEvent","type":"object","additionalProperties":false},"name":"CalendarEvent","strict":true}},"stream":false}'
     headers:
-      accept:
-      - application/json
-      accept-encoding:
-      - gzip, deflate
-      connection:
-      - keep-alive
       content-length:
       - '542'
       content-type:
       - application/json
-      host:
-      - api.openai.com
-      user-agent:
-      - OpenAI/Python 1.98.0
       x-stainless-async:
       - 'false'
       x-stainless-helper-method:
@@ -74,6 +64,88 @@ interactions:
       - '2020-10-01'
       x-envoy-upstream-service-time:
       - '787'
+      x-ratelimit-limit-requests:
+      - '5000'
+      x-ratelimit-limit-tokens:
+      - '4000000'
+      x-ratelimit-remaining-requests:
+      - '4999'
+      x-ratelimit-remaining-tokens:
+      - '3999980'
+      x-ratelimit-reset-requests:
+      - 12ms
+      x-ratelimit-reset-tokens:
+      - 0s
+    status:
+      code: 200
+      message: OK
+- request:
+    body: '{"messages":[{"role":"user","content":"Create a calendar event for a team
+      meeting tomorrow with Alice and Bob"}],"model":"gpt-4o-mini","response_format":{"type":"json_schema","json_schema":{"schema":{"properties":{"name":{"title":"Name","type":"string"},"date":{"title":"Date","type":"string"},"participants":{"items":{"type":"string"},"title":"Participants","type":"array"}},"required":["name","date","participants"],"title":"CalendarEvent","type":"object","additionalProperties":false},"name":"CalendarEvent","strict":true}},"service_tier":"default","stream":false}'
+    headers:
+      content-length:
+      - '567'
+      content-type:
+      - application/json
+      x-stainless-async:
+      - 'false'
+      x-stainless-helper-method:
+      - chat.completions.parse
+      x-stainless-lang:
+      - python
+      x-stainless-package-version:
+      - 1.98.0
+      x-stainless-read-timeout:
+      - '600'
+      x-stainless-retry-count:
+      - '0'
+      x-stainless-runtime:
+      - CPython
+    method: POST
+    uri: https://api.openai.com/v1/chat/completions
+  response:
+    body:
+      string: !!binary |
+        H4sIAAAAAAAAA4ySTW/bMAyG7/4VAs/xYDtNmvq2DVgPW4EC2051YCgS7WiTJUGih2RB/vtgOY2d
+        fQC76MCHL8WX5ClhDJSEkoHYcxKd0+n75+Lr4dOjl8aKx+yn/vgkisOzOH4In49rWAwKu/uGgl5V
+        b4TtnEZS1oxYeOSEQ9X8fp1lm+Vm+RBBZyXqQdY6Su9s2imj0iIr7tLsPs03F/XeKoEBSvaSMMbY
+        Kb5Dn0biAUqWLV4jHYbAW4TymsQYeKuHCPAQVCBuCBYTFNYQmtj6qQLDO6ygrOAL8o49IZIybQWL
+        CiSnkRRZsUzzLM1WMe64JyWU44ZCBeVLBW+1EhjZO7urYHuef+ex6QMfLJte6xngxljiw8ii0e2F
+        nK/WtG2dt7vwmxQaZVTY1x55sGawEcg6iPScMLaNI+xvpgLO285RTfY7xu82m7EcTIubYFFcIFni
+        eorn+WXut+VqicSVDrMdgOBij3KSTgvjvVR2BpKZ6T+7+Vvt0bgy7f+Un4AQ6Ahl7TxKJW4dT2ke
+        h7v+V9p1yLFhCOh/KIE1KfTDIiQ2vNfjtUE4BsKubpRp0TuvxpNrXL1aZ7xZ42r1AMk5+QUAAP//
+        AwDJE4/EgAMAAA==
+    headers:
+      Connection:
+      - keep-alive
+      Content-Encoding:
+      - gzip
+      Content-Type:
+      - application/json
+      Date:
+      - Fri, 10 Oct 2025 08:10:39 GMT
+      Server:
+      - cloudflare
+      Strict-Transport-Security:
+      - max-age=31536000; includeSubDomains; preload
+      Transfer-Encoding:
+      - chunked
+      X-Content-Type-Options:
+      - nosniff
+      access-control-expose-headers:
+      - X-Request-ID
+      alt-svc:
+      - h3=":443"; ma=86400
+      cf-cache-status:
+      - DYNAMIC
+      openai-processing-ms:
+      - '578'
+      openai-version:
+      - '2020-10-01'
+      x-envoy-upstream-service-time:
+      - '807'
+      x-openai-proxy-wasm:
+      - v0.1
       x-ratelimit-limit-requests:
       - '5000'
       x-ratelimit-limit-tokens:

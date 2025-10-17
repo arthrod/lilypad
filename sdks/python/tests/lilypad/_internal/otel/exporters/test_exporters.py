@@ -274,7 +274,7 @@ def test_transport_export_single_span(
                         },
                         {
                             "key": "telemetry.sdk.version",
-                            "value": {"stringValue": "1.36.0"},
+                            "value": {"stringValue": "1.38.0"},
                         },
                         {
                             "key": "service.name",
@@ -359,7 +359,7 @@ def test_transport_export_batch(
                         },
                         {
                             "key": "telemetry.sdk.version",
-                            "value": {"stringValue": "1.36.0"},
+                            "value": {"stringValue": "1.38.0"},
                         },
                         {
                             "key": "service.name",
@@ -460,7 +460,7 @@ def test_immediate_start_exporter(
                             },
                             {
                                 "key": "telemetry.sdk.version",
-                                "value": {"stringValue": "1.36.0"},
+                                "value": {"stringValue": "1.38.0"},
                             },
                             {
                                 "key": "service.name",
@@ -537,7 +537,7 @@ def test_otlp_exporter(
                         },
                         {
                             "key": "telemetry.sdk.version",
-                            "value": {"stringValue": "1.36.0"},
+                            "value": {"stringValue": "1.38.0"},
                         },
                         {
                             "key": "service.name",

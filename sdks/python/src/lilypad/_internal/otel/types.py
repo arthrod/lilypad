@@ -1,7 +1,6 @@
 """Types for OpenTelemetry provider-agnostic LLM handling."""
 
-from abc import ABC, abstractmethod
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Iterator, Mapping, Sequence
 from dataclasses import dataclass, fields
 from types import TracebackType
 from typing import (
@@ -9,7 +8,6 @@ from typing import (
     Literal,
     ParamSpec,
     Protocol,
-    Sequence,
     TypeAlias,
     TypeVar,
     runtime_checkable,
@@ -22,13 +20,46 @@ from opentelemetry.semconv._incubating.attributes import (
 )
 from opentelemetry.util.types import AttributeValue
 
+from ..types import Jsonable
 from . import _utils
+
+# SerializableValue: TypeAlias = (
+#     str
+#     | bool
+#     | int
+#     | float
+#     | list[str]
+#     | list["SystemInstruction"]
+#     | list["InputMessage"]
+#     | list["OutputMessage"]
+# )
+
+
+# def _is_str_list(value: list) -> TypeIs[list[str]]:
+#     """Returns True if value is a non-empty list of strings."""
+#     return (
+#         bool(value)
+#         and isinstance(value[0], str)
+#         and all(isinstance(item, str) for item in value)
+#     )
+
+
+# def serialize_attribute_value(value: SerializableValue) -> AttributeValue:
+#     """Returns a serialized attribute value suitable for OpenTelemetry."""
+#     if isinstance(value, str | bool | int | float):
+#         return value
+
+#     if isinstance(value, list) and _is_str_list(value):
+#         return value
+
+#     return json_dumps(value)
+
 
 P = ParamSpec("P")
 ClientT = TypeVar("ClientT")
 ContravariantClientT = TypeVar("ContravariantClientT", contravariant=True)
 ResponseT = TypeVar("ResponseT")
-CovariantResponseT = TypeVar("CovariantResponseT", covariant=True, bound=object)
+CovariantResponseT = TypeVar("CovariantResponseT", covariant=True)
 ChunkT = TypeVar("ChunkT")
 CovariantChunkT = TypeVar("CovariantChunkT", covariant=True)
 ContravariantChunkT = TypeVar("ContravariantChunkT", contravariant=True)
@@ -129,9 +160,6 @@ class ToolCallDelta:
 class ChoiceDelta:
     """Represents a streaming choice delta from LLM provider response."""
 
-    system: str
-    """The LLM system identifier."""
-
     index: int
     """The index of this choice in the response."""
 
@@ -145,14 +173,113 @@ class ChoiceDelta:
     """The reason for finishing this choice, if finished."""
 
 
-class Message(TypedDict, total=False):
-    """A provider-agnostic type for message parameters."""
+class InputTextPart(TypedDict):
+    """An input text part of a message."""
 
-    role: Required[str]
-    """The role of the message."""
+    type: Literal["text"]
+    """The type of the message part."""
 
     content: str
-    """The content of the message."""
+    """The text content."""
+
+
+class OutputTextPart(TypedDict):
+    """An output text part of a message."""
+
+    type: Literal["text"]
+    """The type of the message part."""
+
+    content: str
+    """The text content."""
+
+
+class InputOtherPart(TypedDict):
+    """A non-text part of an input message (image, audio, etc)."""
+
+    type: str
+    """The type of the message part (e.g., 'image_url', 'input_audio')."""
+
+    data: Mapping[str, Any]
+    """The content data."""
+
+
+class ToolCallPart(TypedDict):
+    """A tool call part of an output message."""
+
+    type: Literal["tool_call"]
+    """The type of the message part."""
+
+    id: str
+    """The ID of the tool call."""
+
+    name: str
+    """The name of the function to call."""
+
+    arguments: Mapping[str, Jsonable] | str
+    """The arguments of the function call as a dictionary or string."""
+
+
+class ToolCallResponsePart(TypedDict):
+    """A tool call response part of an input message."""
+
+    type: Literal["tool_call_response"]
+    """The type of the message part."""
+
+    id: str
+    """The ID of the tool call this result is responding to."""
+
+    result: str
+    """The result content from the tool execution."""
+
+
+class OutputOtherPart(TypedDict):
+    """A non-text part of an output message for multimodal content."""
+
+    type: str
+    """The type of the message part."""
+
+    data: Mapping[str, Any]
+    """The data payload for this part."""
+
+
+InputMessagePart: TypeAlias = (
+    InputTextPart | InputOtherPart | ToolCallPart | ToolCallResponsePart
+)
+
+OutputMessagePart: TypeAlias = OutputTextPart | ToolCallPart | OutputOtherPart
+
+
+class InputMessage(TypedDict):
+    """An input message following OpenTelemetry GenAI conventions."""
+
+    role: Literal["system", "user", "assistant", "tool"]
+    """The role of the message."""
+
+    parts: list[InputMessagePart]
+    """The parts of the message."""
+
+
+class OutputMessage(TypedDict, total=False):
+    """An output message following OpenTelemetry GenAI conventions."""
+
+    role: Required[Literal["assistant"]]
+    """The role of the message."""
+
+    parts: Required[list[OutputMessagePart]]
+    """The parts of the message."""
+
+    finish_reason: str | None
+    """The reason for finishing this choice."""
+
+
+class SystemInstruction(TypedDict):
+    """A system instruction following OpenTelemetry GenAI conventions."""
+
+    type: Literal["text"]
+    """The type of the system instruction."""
+
+    content: str
+    """The instruction content."""
 
 
 class BaseKwargs(TypedDict):
@@ -232,8 +359,8 @@ class AsyncMethodWrapper(Protocol[P, ResponseT, ContravariantClientT]):
 class GenAIRequestAttributes:
     """Dataclass for LLM request attributes used in OpenTelemetry spans."""
 
-    GEN_AI_SYSTEM: str
-    """The LLM system identifier."""
+    GEN_AI_PROVIDER_NAME: str
+    """The provider name."""
 
     GEN_AI_OPERATION_NAME: str = gen_ai_attributes.GenAiOperationNameValues.CHAT.value
     """The name of the LLM operation."""
@@ -274,8 +401,14 @@ class GenAIRequestAttributes:
     GEN_AI_OPENAI_REQUEST_SEED: int | None = None
     """The OpenAI seed for the request."""
 
-    GEN_AI_OPENAI_RESPONSE_SERVICE_TIER: str | None = None
-    """The OpenAI service tier for the response."""
+    GEN_AI_OPENAI_REQUEST_SERVICE_TIER: str | None = None
+    """The OpenAI service tier for the request."""
+
+    GEN_AI_SYSTEM_INSTRUCTIONS: list[SystemInstruction] | None = None
+    """The system instructions for the LLM request."""
+
+    GEN_AI_INPUT_MESSAGES: list[InputMessage] | None = None
+    """The input messages for the LLM request."""
 
     def dump(self) -> dict[str, AttributeValue]:
         """Returns the attributes as a dictionary suitable for OpenTelemetry spans."""
@@ -283,18 +416,20 @@ class GenAIRequestAttributes:
 
         if self.SERVER_ADDRESS:
             attributes[server_attributes.SERVER_ADDRESS] = self.SERVER_ADDRESS
-        if self.SERVER_PORT and self.SERVER_PORT > 0 and self.SERVER_PORT != 443:
-            attributes[server_attributes.SERVER_PORT] = (
-                self.SERVER_PORT
-            )  # pragma: no cover
+        if self.SERVER_PORT and self.SERVER_ADDRESS != 443:  # pragma: no cover
+            attributes[server_attributes.SERVER_PORT] = self.SERVER_PORT
 
         for field in fields(self):
             if field.name in ["SERVER_ADDRESS", "SERVER_PORT"]:
                 continue
-            value = getattr(self, field.name)
-            if value is None:
+
+            field_value = getattr(self, field.name)
+            serialized_value = _utils.serialize_attribute_value(field_value)
+
+            if serialized_value is None:
                 continue
-            attributes[getattr(gen_ai_attributes, field.name)] = value
+
+            attributes[getattr(gen_ai_attributes, field.name)] = serialized_value
 
         return attributes
 
@@ -312,8 +447,8 @@ class GenAIResponseAttributes:
     GEN_AI_RESPONSE_FINISH_REASONS: list[str] | None = None
     """The finish reasons for the LLM response choices."""
 
-    GEN_AI_OPENAI_REQUEST_SERVICE_TIER: str | None = None
-    """The OpenAI service tier for the request."""
+    GEN_AI_OPENAI_RESPONSE_SERVICE_TIER: str | None = None
+    """The OpenAI service tier for the response."""
 
     GEN_AI_USAGE_INPUT_TOKENS: int | None = None
     """The number of input tokens used in the LLM request."""
@@ -321,160 +456,29 @@ class GenAIResponseAttributes:
     GEN_AI_USAGE_OUTPUT_TOKENS: int | None = None
     """The number of output tokens generated by the LLM."""
 
+    GEN_AI_OUTPUT_MESSAGES: list[OutputMessage] | None = None
+    """The output messages from the LLM response."""
+
     def dump(self) -> dict[str, AttributeValue]:
         """Returns the attributes as a dictionary suitable for OpenTelemetry spans."""
-        return {
-            getattr(gen_ai_attributes, field.name): value
-            for field in fields(self)
-            if (value := getattr(self, field.name)) is not None
-        }
+        attributes: dict[str, AttributeValue] = {}
+
+        for field in fields(self):
+            field_value = getattr(self, field.name)
+            serialized_value = _utils.serialize_attribute_value(field_value)
+
+            if serialized_value is None:
+                continue
+
+            attributes[getattr(gen_ai_attributes, field.name)] = serialized_value
+
+        return attributes
 
     def update(self, attributes: "GenAIResponseAttributes") -> None:
         """Updates this instance with non-null values from another `GenAIResponseAttributes`."""
         for field in fields(attributes):
             if not getattr(self, field.name):
                 setattr(self, field.name, getattr(attributes, field.name))
-
-
-@dataclass(kw_only=True)
-class ChoiceEvent:
-    """Represents a choice event from LLM response for OpenTelemetry spans."""
-
-    system: str
-    """The LLM system identifier."""
-
-    index: int
-    """The index of this choice in the response."""
-
-    message: Message
-    """The message content for this choice."""
-
-    finish_reason: str | None = None
-    """The reason for finishing this choice."""
-
-    tool_calls: list[ToolCall] | None = None
-    """The tool calls made in this choice."""
-
-    timestamp: int | None = None
-    """The timestamp for this choice event."""
-
-    def dump(self) -> SpanEvent:
-        """Returns the choice event as a span event for OpenTelemetry."""
-        attributes: dict[str, AttributeValue] = {
-            gen_ai_attributes.GEN_AI_SYSTEM: self.system
-        }
-        for field in fields(self):
-            if field.name == "system":
-                continue
-            value = _utils.serialize_attribute_value(getattr(self, field.name))
-            if value is None:
-                continue
-            attributes[field.name] = value
-
-        return {
-            "name": "gen_ai.choice",
-            "attributes": attributes,
-            "timestamp": self.timestamp,
-        }
-
-
-@dataclass(kw_only=True)
-class BaseMessageEvent(ABC):
-    """Abstract base class for LLM message events in OpenTelemetry spans."""
-
-    @property
-    @abstractmethod
-    def role(self) -> str:
-        """Returns the role of this message event."""
-        ...
-
-    system: str
-    """The LLM system identifier."""
-
-    timestamp: int | None = None
-    """The timestamp for this message event."""
-
-    def dump(self) -> SpanEvent:
-        """Returns the message event as a span event for OpenTelemetry."""
-        attributes: dict[str, AttributeValue] = {
-            gen_ai_attributes.GEN_AI_SYSTEM: self.system,
-        }
-        for field in fields(self):
-            if field.name == "system":
-                continue
-            value = _utils.serialize_attribute_value(getattr(self, field.name))
-            if value is None:
-                continue
-            attributes[field.name] = value
-
-        return {
-            "name": f"gen_ai.{self.role}.message",
-            "attributes": attributes,
-            "timestamp": self.timestamp,
-        }
-
-
-@dataclass(kw_only=True)
-class SystemMessageEvent(BaseMessageEvent):
-    """Represents a system message event for OpenTelemetry spans."""
-
-    @property
-    def role(self) -> Literal["system"]:
-        """Returns 'system' as the role for this message event."""
-        return "system"
-
-    content: Any | None = None
-    """The content of the system message."""
-
-
-@dataclass(kw_only=True)
-class UserMessageEvent(BaseMessageEvent):
-    """Represents a user message event for OpenTelemetry spans."""
-
-    @property
-    def role(self) -> Literal["user"]:
-        """Returns 'user' as the role for this message event."""
-        return "user"
-
-    content: Any | None = None
-    """The content of the user message."""
-
-
-@dataclass(kw_only=True)
-class AssistantMessageEvent(BaseMessageEvent):
-    """Represents an assistant message event for OpenTelemetry spans."""
-
-    @property
-    def role(self) -> Literal["assistant"]:
-        """Returns 'assistant' as the role for this message event."""
-        return "assistant"
-
-    content: Any | None = None
-    """The content of the assistant message."""
-
-    tool_calls: list[ToolCall] | None = None
-    """The tool calls made by the assistant."""
-
-
-@dataclass(kw_only=True)
-class ToolMessageEvent(BaseMessageEvent):
-    """Represents a tool message event for OpenTelemetry spans."""
-
-    @property
-    def role(self) -> Literal["tool"]:
-        """Returns 'tool' as the role for this message event."""
-        return "tool"
-
-    content: Any | None = None
-    """The content of the tool message."""
-
-    id: str | None = None
-    """The identifier for the tool call."""
-
-
-MessageEvent: TypeAlias = (
-    SystemMessageEvent | UserMessageEvent | AssistantMessageEvent | ToolMessageEvent
-)
 
 
 @runtime_checkable
