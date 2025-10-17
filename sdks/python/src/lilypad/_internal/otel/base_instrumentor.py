@@ -5,7 +5,15 @@ from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from importlib.metadata import PackageNotFoundError, version
-from typing import Any, Generic, cast, overload
+from typing import Any, Generic, Protocol, cast, overload, runtime_checkable
+
+
+@runtime_checkable
+class _WrappedClient(Protocol):
+    """Protocol for clients with wrapped methods registry."""
+
+    __lilypad_wrapped_methods__: list[tuple[Any, str, Any]]
+
 
 from opentelemetry.semconv.attributes import error_attributes
 from opentelemetry.semconv.schemas import Schemas
@@ -74,6 +82,7 @@ class BaseInstrumentor(Generic[ClientT, KwargsT, ResponseT, ChunkT], ABC):
     def _wrap(
         method: BoundMethod[P, ResponseT],
         wrapper: MethodWrapper[P, ResponseT, ClientT],
+        client: ClientT,
     ) -> None:
         """Wraps a synchronous method with instrumentation."""
         ...
@@ -83,6 +92,7 @@ class BaseInstrumentor(Generic[ClientT, KwargsT, ResponseT, ChunkT], ABC):
     def _wrap(
         method: BoundAsyncMethod[P, ResponseT],
         wrapper: AsyncMethodWrapper[P, ResponseT, ClientT],
+        client: ClientT,
     ) -> None:
         """Wraps an asynchronous method with instrumentation."""
         ...
@@ -92,22 +102,62 @@ class BaseInstrumentor(Generic[ClientT, KwargsT, ResponseT, ChunkT], ABC):
         method: BoundMethod[P, ResponseT] | BoundAsyncMethod[P, ResponseT],
         wrapper: MethodWrapper[P, ResponseT, ClientT]
         | AsyncMethodWrapper[P, ResponseT, ClientT],
+        client: ClientT,
     ) -> None:
-        """Wraps a method with the provided wrapper function."""
+        """Wraps a method with the provided wrapper function and stores the original for uninstrumentation.
+
+        Args:
+            method: The bound method to wrap
+            wrapper: The wrapper function to apply
+            client: The client instance that owns this method (used for registry storage)
+        """
         parent = method.__self__
         name = method.__name__
         target = f"{parent.__class__.__name__}.{name}"
         try:
+            if not isinstance(client, _WrappedClient):
+                cast(_WrappedClient, client).__lilypad_wrapped_methods__ = []
+            cast(_WrappedClient, client).__lilypad_wrapped_methods__.append(
+                (parent, name, method)
+            )
+
             setattr(parent, name, FunctionWrapper(method, wrapper))
             logger.debug(f"Successfully wrapped {target}")
         except Exception as e:  # pragma: no cover
             logger.warning(f"Failed to wrap {target}. {type(e).__name__}: {e}")
 
+    @staticmethod
+    def _unwrap_methods(client: ClientT) -> None:
+        """Unwraps all methods that were instrumented on this client.
+
+        Args:
+            client: The client instance to uninstrument
+        """
+        if not isinstance(client, _WrappedClient):
+            logger.debug("Client has no methods to unwrap.")
+            return
+
+        for parent, name, original in client.__lilypad_wrapped_methods__:
+            target = f"{parent.__class__.__name__}.{name}"
+            try:
+                setattr(parent, name, original)
+                logger.debug(f"Successfully unwrapped {target}")
+            except Exception as e:  # pragma: no cover
+                logger.warning(f"Failed to unwrap {target}. {type(e).__name__}: {e}")
+
+        delattr(client, "__lilypad_wrapped_methods__")
+
     def instrument_generate(
         self,
         method: BoundMethod[P, ResponseT],
+        client: ClientT,
     ) -> None:
-        """Instruments a synchronous generation method with telemetry."""
+        """Instruments a synchronous generation method with telemetry.
+
+        Args:
+            method: The bound method to instrument
+            client: The client instance that owns this method
+        """
 
         def wrapper(
             wrapped: BoundMethod[P, ResponseT],
@@ -161,13 +211,19 @@ class BaseInstrumentor(Generic[ClientT, KwargsT, ResponseT, ChunkT], ABC):
                     span.end()
                     raise
 
-        self._wrap(method, wrapper)
+        self._wrap(method, wrapper, client)
 
     def instrument_async_generate(
         self,
         method: BoundAsyncMethod[P, ResponseT],
+        client: ClientT,
     ) -> None:
-        """Instruments an asynchronous generation method with telemetry."""
+        """Instruments an asynchronous generation method with telemetry.
+
+        Args:
+            method: The bound async method to instrument
+            client: The client instance that owns this method
+        """
 
         async def wrapper(
             wrapped: BoundAsyncMethod[P, ResponseT],
@@ -199,7 +255,7 @@ class BaseInstrumentor(Generic[ClientT, KwargsT, ResponseT, ChunkT], ABC):
                     span.end()
                     raise
 
-        self._wrap(method, wrapper)
+        self._wrap(method, wrapper, client)
 
     @staticmethod
     @abstractmethod

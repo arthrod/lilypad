@@ -342,11 +342,29 @@ def instrument_anthropic(
     instrumentor = _AnthropicInstrumentor()
 
     if isinstance(client, Anthropic | AnthropicBedrock | AnthropicVertex):
-        instrumentor.instrument_generate(client.messages.create)
-        instrumentor.instrument_generate(client.messages.stream)
+        instrumentor.instrument_generate(client.messages.create, client)
+        instrumentor.instrument_generate(client.messages.stream, client)
     else:
-        instrumentor.instrument_async_generate(client.messages.create)
-        # NOTE: this method is not awaitable, so we use the sync path for async context managers
-        instrumentor.instrument_generate(client.messages.stream)
+        instrumentor.instrument_async_generate(client.messages.create, client)
+        instrumentor.instrument_generate(client.messages.stream, client)
 
     _utils.mark_client_as_instrumented(client)
+
+
+def uninstrument_anthropic(
+    client: AnthropicClient,
+) -> None:
+    """Removes instrumentation from an Anthropic client.
+
+    This function restores the client's original methods and clears instrumentation flags.
+    It is safe to call on non-instrumented clients (no-op).
+
+    Args:
+        client: The Anthropic client instance to uninstrument
+    """
+    if not _utils.client_is_already_instrumented(client):
+        return
+
+    instrumentor = _AnthropicInstrumentor()
+    instrumentor._unwrap_methods(client)
+    _utils.unmark_client_as_instrumented(client)

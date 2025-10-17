@@ -8,9 +8,14 @@ from anthropic.types import Message, TextBlock, ToolUseBlock
 from dotenv import load_dotenv
 from inline_snapshot import snapshot
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from wrapt import FunctionWrapper
 
 from lilypad._internal.otel._utils import client_is_already_instrumented
-from lilypad._internal.otel.anthropic import instrument_anthropic
+from lilypad._internal.otel.anthropic import (
+    _AnthropicInstrumentor,
+    instrument_anthropic,
+    uninstrument_anthropic,
+)
 
 from .test_utils import (
     extract_span_data,
@@ -601,6 +606,72 @@ def test_anthropic_system_list_content(
 
 
 @pytest.mark.vcr()
+def test_anthropic_user_pydantic_non_text_blocks(
+    client: Anthropic, span_exporter: InMemorySpanExporter
+) -> None:
+    """Test user message with Pydantic blocks of non-text type."""
+    from anthropic.types import ImageBlockParam
+
+    response = client.messages.create(
+        model="claude-3-haiku-20240307",
+        messages=[
+            {
+                "role": "user",
+                "content": [
+                    TextBlock(type="text", text="Look at this"),
+                    ImageBlockParam(
+                        type="image",
+                        source={
+                            "type": "base64",
+                            "media_type": "image/png",
+                            "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+                        },
+                    ),
+                ],
+            }
+        ],
+        max_tokens=50,
+    )
+
+    assert isinstance(response, Message)
+    spans = span_exporter.get_finished_spans()
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+
+    assert span_data["attributes"]["gen_ai.input.messages"] == snapshot(
+        [
+            {
+                "role": "user",
+                "parts": [
+                    {"type": "text", "content": "Look at this"},
+                    {
+                        "type": "image",
+                        "data": {
+                            "type": "image",
+                            "source": {
+                                "type": "base64",
+                                "media_type": "image/png",
+                                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+                            },
+                        },
+                    },
+                ],
+            }
+        ]
+    )
+    assert span_data["attributes"]["gen_ai.output.messages"] == snapshot(
+        [
+            {
+                "role": "assistant",
+                "parts": [{"type": "text", "content": "I see a small image."}],
+                "finish_reason": "end_turn",
+            }
+        ]
+    )
+
+
+@pytest.mark.vcr()
 def test_anthropic_tool_result_list_content_unified(
     client: Anthropic, span_exporter: InMemorySpanExporter
 ) -> None:
@@ -993,3 +1064,147 @@ def test_anthropic_vision_with_image(
             }
         ]
     )
+
+
+def test_anthropic_uninstrument_restores_original_methods() -> None:
+    """Test that uninstrumentation restores original methods by checking wrapped state."""
+
+    client = Anthropic(api_key="test")
+
+    assert not isinstance(client.messages.create, FunctionWrapper)
+    assert not isinstance(client.messages.stream, FunctionWrapper)
+
+    instrument_anthropic(client)
+    assert client_is_already_instrumented(client)
+    assert isinstance(client.messages.create, FunctionWrapper)
+    assert isinstance(client.messages.stream, FunctionWrapper)
+
+    uninstrument_anthropic(client)
+    assert not client_is_already_instrumented(client)
+    assert not isinstance(client.messages.create, FunctionWrapper)
+    assert not isinstance(client.messages.stream, FunctionWrapper)
+
+
+def test_anthropic_uninstrument_cleans_up_registry() -> None:
+    """Test that uninstrumentation cleans up the wrapped methods registry."""
+    client = Anthropic(api_key="test")
+
+    assert not hasattr(client, "__lilypad_wrapped_methods__")
+
+    instrument_anthropic(client)
+    assert hasattr(client, "__lilypad_wrapped_methods__")
+
+    uninstrument_anthropic(client)
+    assert not hasattr(client, "__lilypad_wrapped_methods__")
+
+
+def test_anthropic_uninstrument_idempotent() -> None:
+    """Test that repeated uninstrumentation is idempotent (no-op)."""
+    client = Anthropic(api_key="test")
+
+    instrument_anthropic(client)
+    original_after_instrument = client.messages.create
+
+    uninstrument_anthropic(client)
+    first_uninstrument = client.messages.create
+
+    uninstrument_anthropic(client)
+    second_uninstrument = client.messages.create
+
+    assert first_uninstrument is second_uninstrument
+    assert first_uninstrument is not original_after_instrument
+
+
+def test_anthropic_reinstrument_after_uninstrument() -> None:
+    """Test that a client can be re-instrumented after uninstrumentation."""
+
+    client = Anthropic(api_key="test")
+
+    assert not isinstance(client.messages.create, FunctionWrapper)
+
+    instrument_anthropic(client)
+    assert isinstance(client.messages.create, FunctionWrapper)
+    assert client_is_already_instrumented(client)
+
+    uninstrument_anthropic(client)
+    assert not isinstance(client.messages.create, FunctionWrapper)
+    assert not client_is_already_instrumented(client)
+
+    instrument_anthropic(client)
+    assert isinstance(client.messages.create, FunctionWrapper)
+    assert client_is_already_instrumented(client)
+
+
+def test_anthropic_uninstrument_on_non_instrumented_client() -> None:
+    """Test that uninstrumentation is safe on non-instrumented clients."""
+
+    client = Anthropic(api_key="test")
+
+    assert not isinstance(client.messages.create, FunctionWrapper)
+
+    uninstrument_anthropic(client)
+
+    assert not isinstance(client.messages.create, FunctionWrapper)
+    assert not client_is_already_instrumented(client)
+
+
+def test_anthropic_unwrap_methods_on_non_wrapped_client() -> None:
+    """Test that _unwrap_methods handles clients without wrapped methods gracefully."""
+    client = Anthropic(api_key="test")
+    instrumentor = _AnthropicInstrumentor()
+
+    instrumentor._unwrap_methods(client)
+
+    assert not hasattr(client, "__lilypad_wrapped_methods__")
+    assert not isinstance(client.messages.create, FunctionWrapper)
+
+
+@pytest.mark.asyncio
+async def test_async_anthropic_uninstrument_restores_original_methods() -> None:
+    """Test that uninstrumentation restores original methods for async client."""
+
+    client = AsyncAnthropic(api_key="test")
+
+    assert not isinstance(client.messages.create, FunctionWrapper)
+    assert not isinstance(client.messages.stream, FunctionWrapper)
+
+    instrument_anthropic(client)
+    assert client_is_already_instrumented(client)
+    assert isinstance(client.messages.create, FunctionWrapper)
+    assert isinstance(client.messages.stream, FunctionWrapper)
+
+    uninstrument_anthropic(client)
+    assert not client_is_already_instrumented(client)
+    assert not isinstance(client.messages.create, FunctionWrapper)
+    assert not isinstance(client.messages.stream, FunctionWrapper)
+
+
+@pytest.mark.vcr()
+def test_anthropic_no_spans_after_uninstrument(
+    span_exporter: InMemorySpanExporter, anthropic_api_key: str
+) -> None:
+    """Test that uninstrumented client does not create spans."""
+    client = Anthropic(api_key=anthropic_api_key)
+    instrument_anthropic(client)
+
+    response1 = client.messages.create(
+        model="claude-3-haiku-20240307",
+        messages=[{"role": "user", "content": "Hello"}],
+        max_tokens=50,
+    )
+    assert isinstance(response1, Message)
+
+    spans_before = len(span_exporter.get_finished_spans())
+    assert spans_before == 1
+
+    uninstrument_anthropic(client)
+
+    response2 = client.messages.create(
+        model="claude-3-haiku-20240307",
+        messages=[{"role": "user", "content": "Hello again"}],
+        max_tokens=50,
+    )
+    assert isinstance(response2, Message)
+
+    spans_after = len(span_exporter.get_finished_spans())
+    assert spans_after == 1
