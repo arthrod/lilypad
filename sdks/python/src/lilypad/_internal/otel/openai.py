@@ -56,18 +56,6 @@ OpenAIClient: TypeAlias = OpenAI | AsyncOpenAI | AsyncAzureOpenAI | AzureOpenAI
 T = TypeVar("T")
 
 
-# @overload
-# def _filter_not_given(value: NotGiven) -> None: ...
-
-
-# @overload
-# def _filter_not_given(value: None) -> None: ...
-
-
-# @overload
-# def _filter_not_given(value: T) -> T: ...
-
-
 def _filter_not_given(value: T | NotGiven | None) -> T | None:
     """Returns None if value is NOT_GIVEN, otherwise returns the value unchanged."""
     if value is NOT_GIVEN:
