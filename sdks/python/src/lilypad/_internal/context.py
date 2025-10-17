@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from typing import Any
 
 from opentelemetry import context as otel_context
 from opentelemetry.context import Context
 
 from .otel.propagation import extract_context
+from .session import extract_session_id, session
 
 
 @contextmanager
@@ -56,17 +57,22 @@ def propagated_context(
     if parent is None and extract_from is None:
         raise ValueError("Must specify either 'parent' or 'extract_from' parameter")
 
-    token = None
-    try:
-        if extract_from is not None:
-            extracted_context = extract_context(dict(extract_from))
-            token = otel_context.attach(extracted_context)
-        elif parent is not None:
-            token = otel_context.attach(parent)
+    if extract_from is not None:
+        with ExitStack() as stack:
+            session_id = extract_session_id(extract_from)
+            if session_id:
+                stack.enter_context(session(id=session_id))
 
-        yield
-    finally:
-        if token is not None:
+            extracted_context = extract_context(extract_from)
+            token = otel_context.attach(extracted_context)
+            stack.callback(otel_context.detach, token)
+
+            yield
+    elif parent is not None:
+        token = otel_context.attach(parent)
+        try:
+            yield
+        finally:
             otel_context.detach(token)
 
 

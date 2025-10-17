@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from lilypad._internal.otel.propagation import get_propagator, reset_propagator
+
 
 import pytest
 from opentelemetry import trace
 from opentelemetry.context import Context
 from opentelemetry.sdk.trace import TracerProvider
 
+import lilypad
 from lilypad._internal.otel import propagation
 from lilypad._internal.context import propagated_context
 
@@ -198,3 +201,124 @@ def test_propagated_context_with_empty_carrier() -> None:
         current_span = trace.get_current_span()
 
         assert current_span is not None
+
+
+@pytest.mark.parametrize(
+    ("carrier", "expected_session_id"),
+    [
+        (
+            {
+                "traceparent": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+                "Lilypad-Session-Id": "extracted-session-123",
+            },
+            "extracted-session-123",
+        ),
+        (
+            {
+                "traceparent": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+                "lilypad-session-id": "lowercase-session",
+            },
+            "lowercase-session",
+        ),
+        (
+            {"traceparent": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"},
+            None,
+        ),
+    ],
+    ids=["standard_header", "case_insensitive", "no_session_header"],
+)
+def test_propagated_context_session_extraction(
+    carrier: dict[str, str], expected_session_id: str | None
+) -> None:
+    """Extract session from carrier headers with various formats."""
+    with propagated_context(extract_from=carrier):
+        ctx = lilypad.current_session()
+        if expected_session_id is None:
+            assert ctx is None
+        else:
+            assert ctx is not None
+            assert ctx.id == expected_session_id
+
+
+def test_propagated_context_session_override() -> None:
+    """Allow explicit session override within propagated context."""
+    carrier: dict[str, str] = {
+        "traceparent": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "Lilypad-Session-Id": "propagated-session",
+    }
+
+    with propagated_context(extract_from=carrier):
+        ctx = lilypad.current_session()
+        assert ctx is not None
+        assert ctx.id == "propagated-session"
+
+        with lilypad.session(id="override-session"):
+            ctx = lilypad.current_session()
+            assert ctx is not None
+            assert ctx.id == "override-session"
+
+        ctx = lilypad.current_session()
+        assert ctx is not None
+        assert ctx.id == "propagated-session"
+
+
+def test_propagated_context_session_cleanup_on_exception() -> None:
+    """Restore session state after exception in propagated context."""
+    carrier: dict[str, str] = {
+        "traceparent": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "Lilypad-Session-Id": "exception-session",
+    }
+
+    assert lilypad.current_session() is None
+
+    try:
+        with propagated_context(extract_from=carrier):
+            assert lilypad.current_session() is not None
+            raise RuntimeError("test exception")
+    except RuntimeError:
+        pass
+
+    assert lilypad.current_session() is None
+
+
+@pytest.mark.parametrize(
+    ("propagator_format", "expected_header"),
+    [
+        ("tracecontext", "traceparent"),
+        ("b3", "b3"),
+        ("b3multi", "x-b3-traceid"),
+        ("jaeger", "uber-trace-id"),
+        ("composite", "traceparent"),
+    ],
+    ids=["tracecontext", "b3", "b3multi", "jaeger", "composite"],
+)
+def test_propagated_context_with_various_propagators(
+    monkeypatch: pytest.MonkeyPatch,
+    propagator_format: str,
+    expected_header: str,
+) -> None:
+    """Verify all propagators work with session extraction."""
+    monkeypatch.setenv("LILYPAD_PROPAGATOR", propagator_format)
+    reset_propagator()
+
+    provider = TracerProvider()
+    tracer = provider.get_tracer(__name__)
+    propagator = get_propagator()
+
+    with tracer.start_as_current_span(f"{propagator_format}-span") as original_span:
+        carrier: dict[str, str] = {}
+        carrier["Lilypad-Session-Id"] = f"{propagator_format}-session-123"
+        propagator.inject_context(carrier)
+
+        original_trace_id = original_span.get_span_context().trace_id
+
+    assert expected_header in carrier
+
+    with propagated_context(extract_from=carrier):
+        current_span = trace.get_current_span()
+        extracted_trace_id = current_span.get_span_context().trace_id
+        assert extracted_trace_id == original_trace_id
+
+        ctx = lilypad.current_session()
+        assert ctx is not None
+        assert ctx.id == f"{propagator_format}-session-123"

@@ -18,6 +18,7 @@ from ._internal.otel.http import (
     instrument_httpx,
     uninstrument_httpx,
 )
+from ._internal.session import current_session, session
 from ._internal.settings import settings
 from ._internal.spans import Span, span
 from ._internal.tracing import trace
@@ -54,6 +55,7 @@ __all__ = [
     "SpanNotFoundError",
     "VersionResolutionError",
     "configure",
+    "current_session",
     "instrument_aiohttp",
     "instrument_anthropic",
     "instrument_httpx",
@@ -61,6 +63,7 @@ __all__ = [
     "instrument_requests",
     "instrument_urllib3",
     "propagated_context",
+    "session",
     "settings",
     "span",
     "trace",

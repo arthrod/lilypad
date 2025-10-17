@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import site
 import sys
 from pathlib import Path
@@ -23,16 +24,43 @@ from lilypad._internal.otel.propagation import (
     PropagatorFormat,
 )
 
-# Shared test constants
 PROPAGATOR_FORMATS = list(get_args(PropagatorFormat))
 
-__all__ = ["PROPAGATOR_FORMATS"]
+VALID_TRACEPARENT = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+VALID_TRACE_ID = int("0af7651916cd43dd8448eb211c80319c", 16)
+VALID_SPAN_ID = int("b7ad6b7169203331", 16)
+
+TRACEPARENT_PATTERN = re.compile(r"^00-[0-9a-f]{32}-[0-9a-f]{16}-01$")
+
+TRACEPARENT_REGEX = re.compile(
+    r"^(?P<version>[0-9a-f]{2})-"
+    r"(?P<trace_id>[0-9a-f]{32})-"
+    r"(?P<span_id>[0-9a-f]{16})-"
+    r"(?P<trace_flags>[0-9a-f]{2})$"
+)
+
+USER_AGENT_PATTERNS: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"^python-requests/[\d.]+$"), "<user-agent-requests>"),
+    (re.compile(r"^python-urllib3/[\d.]+$"), "<user-agent-urllib3>"),
+    (re.compile(r"^python-httpx/[\d.]+$"), "<user-agent-httpx>"),
+    (re.compile(r"^Python/[\d.]+ aiohttp/[\d.]+$"), "<user-agent-aiohttp>"),
+]
+
+__all__ = [
+    "PROPAGATOR_FORMATS",
+    "TRACEPARENT_PATTERN",
+    "TRACEPARENT_REGEX",
+    "USER_AGENT_PATTERNS",
+    "VALID_SPAN_ID",
+    "VALID_TRACEPARENT",
+    "VALID_TRACE_ID",
+]
 
 
 @pytest.fixture
 def valid_carrier() -> dict[str, str]:
     """Return a valid carrier with traceparent header for testing."""
-    return {"traceparent": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"}
+    return {"traceparent": VALID_TRACEPARENT}
 
 
 @pytest.fixture(autouse=True)

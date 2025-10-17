@@ -327,3 +327,87 @@ async def test_new_async_function_failure() -> None:
     ):
         result = await fn()
         assert result == "ok"
+
+
+def test_version_with_session(
+    span_exporter: InMemorySpanExporter,
+    existing_function: str,
+) -> None:
+    """Test that @version decorator records session ID from active session."""
+
+    @lilypad.version
+    def compute(x: int) -> int:
+        return x * 10
+
+    with lilypad.settings(api_key="test"), lilypad.session(id="version-session-789"):
+        result = compute(3)
+
+    assert result == 30
+
+    spans = span_exporter.get_finished_spans()
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+    assert span_data == snapshot(
+        {
+            "name": "compute",
+            "attributes": {
+                "lilypad.type": "trace",
+                "lilypad.fn.qualname": "compute",
+                "lilypad.fn.module": "tests.lilypad._internal.test_versioning",
+                "lilypad.fn.is_async": False,
+                "lilypad.trace.arg_types": '{"x":"int"}',
+                "lilypad.trace.arg_values": '{"x":3}',
+                "lilypad.trace.output": 30,
+                "function_hash": span_data["attributes"]["function_hash"],
+                "function_uuid": existing_function,
+                "lilypad.session.id": "version-session-789",
+            },
+            "status": {"status_code": "UNSET", "description": None},
+            "events": [],
+        }
+    )
+
+
+@pytest.mark.asyncio
+async def test_async_version_with_session(
+    span_exporter: InMemorySpanExporter,
+    existing_function: str,
+) -> None:
+    """Test that async @version decorator records session ID from active session."""
+
+    @lilypad.version
+    async def compute(x: int) -> int:
+        return x * 20
+
+    with (
+        lilypad.settings(api_key="test"),
+        lilypad.session(id="async-version-session-999"),
+    ):
+        result = await compute(4)
+
+    assert result == 80
+
+    spans = span_exporter.get_finished_spans()
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+    assert span_data == snapshot(
+        {
+            "name": "compute",
+            "attributes": {
+                "lilypad.type": "trace",
+                "lilypad.fn.qualname": "compute",
+                "lilypad.fn.module": "tests.lilypad._internal.test_versioning",
+                "lilypad.fn.is_async": True,
+                "lilypad.trace.arg_types": '{"x":"int"}',
+                "lilypad.trace.arg_values": '{"x":4}',
+                "lilypad.trace.output": 80,
+                "function_hash": span_data["attributes"]["function_hash"],
+                "function_uuid": existing_function,
+                "lilypad.session.id": "async-version-session-999",
+            },
+            "status": {"status_code": "UNSET", "description": None},
+            "events": [],
+        }
+    )

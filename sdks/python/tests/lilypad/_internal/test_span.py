@@ -361,3 +361,121 @@ def test_span_trace_and_context_properties(span_exporter: InMemorySpanExporter) 
     assert trace_id == format_trace_id(otel_context.trace_id)
     assert span_id == format_span_id(otel_context.span_id)
     assert context == otel_context
+
+
+def test_span_with_session(span_exporter: InMemorySpanExporter) -> None:
+    """Test that span records session ID from active session."""
+    with lilypad.session(id="session-123"), lilypad.span("op-with-session") as span:
+        span.set(task="test")
+
+    spans = span_exporter.get_finished_spans()
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+    assert span_data == snapshot(
+        {
+            "name": "op-with-session",
+            "attributes": {
+                "lilypad.type": "trace",
+                "lilypad.session.id": "session-123",
+                "task": "test",
+            },
+            "status": {"status_code": "UNSET", "description": None},
+            "events": [],
+        }
+    )
+
+
+def test_span_with_session_attributes(span_exporter: InMemorySpanExporter) -> None:
+    """Test that span records session ID and attributes."""
+    with (
+        lilypad.session(id="session-456", attributes={"user": "alice", "env": "prod"}),
+        lilypad.span("op-with-attrs"),
+    ):
+        pass
+
+    spans = span_exporter.get_finished_spans()
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+    assert span_data == snapshot(
+        {
+            "name": "op-with-attrs",
+            "attributes": {
+                "lilypad.type": "trace",
+                "lilypad.session.id": "session-456",
+                "lilypad.session.attributes": '{"user":"alice","env":"prod"}',
+            },
+            "status": {"status_code": "UNSET", "description": None},
+            "events": [],
+        }
+    )
+
+
+def test_span_without_session(span_exporter: InMemorySpanExporter) -> None:
+    """Test that span works without active session."""
+    with lilypad.span("op-no-session") as span:
+        span.set(task="test")
+
+    spans = span_exporter.get_finished_spans()
+    assert len(spans) == 1
+
+    span_data = extract_span_data(spans[0])
+    assert span_data == snapshot(
+        {
+            "name": "op-no-session",
+            "attributes": {"lilypad.type": "trace", "task": "test"},
+            "status": {"status_code": "UNSET", "description": None},
+            "events": [],
+        }
+    )
+
+
+def test_span_nested_session_override(span_exporter: InMemorySpanExporter) -> None:
+    """Test that nested session correctly overrides parent session."""
+    with lilypad.session(id="outer-session"):
+        with lilypad.span("outer-span"):
+            pass
+
+        with lilypad.session(id="inner-session"), lilypad.span("inner-span"):
+            pass
+
+        with lilypad.span("outer-span-2"):
+            pass
+
+    spans = span_exporter.get_finished_spans()
+    assert len(spans) == 3
+
+    assert extract_span_data(spans[0]) == snapshot(
+        {
+            "name": "outer-span",
+            "attributes": {
+                "lilypad.type": "trace",
+                "lilypad.session.id": "outer-session",
+            },
+            "status": {"status_code": "UNSET", "description": None},
+            "events": [],
+        }
+    )
+    assert extract_span_data(spans[1]) == snapshot(
+        {
+            "name": "inner-span",
+            "attributes": {
+                "lilypad.type": "trace",
+                "lilypad.session.id": "inner-session",
+            },
+            "status": {"status_code": "UNSET", "description": None},
+            "events": [],
+        }
+    )
+    assert extract_span_data(spans[2]) == snapshot(
+        {
+            "name": "outer-span-2",
+            "attributes": {
+                "lilypad.type": "trace",
+                "lilypad.session.id": "outer-session",
+            },
+            "status": {"status_code": "UNSET", "description": None},
+            "events": [],
+        }
+    )
