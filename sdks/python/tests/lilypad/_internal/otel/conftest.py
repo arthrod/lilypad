@@ -1,13 +1,13 @@
-"""Common fixtures for internal tests.
+"""Shared test fixtures for OpenTelemetry tests."""
 
-This module provides shared fixtures that can be used across all _internal test modules.
-"""
+from __future__ import annotations
 
-import sys
+import os
 import site
+import sys
 from pathlib import Path
 from types import ModuleType
-from typing import Generator
+from typing import Generator, get_args
 
 import pytest
 from opentelemetry import trace
@@ -15,6 +15,50 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import ProxyTracerProvider
+
+from lilypad._internal.otel.propagation import (
+    reset_propagator,
+    ENV_PROPAGATOR_FORMAT,
+    ENV_PROPAGATOR_SET_GLOBAL,
+    PropagatorFormat,
+)
+
+# Shared test constants
+PROPAGATOR_FORMATS = list(get_args(PropagatorFormat))
+
+__all__ = ["PROPAGATOR_FORMATS"]
+
+
+@pytest.fixture
+def valid_carrier() -> dict[str, str]:
+    """Return a valid carrier with traceparent header for testing."""
+    return {"traceparent": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"}
+
+
+@pytest.fixture(autouse=True)
+def reset_propagator_fixture() -> Generator[None, None, None]:
+    """Reset the global propagator singleton between tests."""
+    yield
+    reset_propagator()
+
+
+@pytest.fixture(autouse=True)
+def reset_environment() -> Generator[None, None, None]:
+    """Reset environment variables between tests."""
+    original_propagator_env = os.environ.get(ENV_PROPAGATOR_FORMAT)
+    original_set_global_env = os.environ.get(ENV_PROPAGATOR_SET_GLOBAL)
+
+    yield
+
+    if original_propagator_env is None:
+        os.environ.pop(ENV_PROPAGATOR_FORMAT, None)
+    else:
+        os.environ[ENV_PROPAGATOR_FORMAT] = original_propagator_env
+
+    if original_set_global_env is None:
+        os.environ.pop(ENV_PROPAGATOR_SET_GLOBAL, None)
+    else:
+        os.environ[ENV_PROPAGATOR_SET_GLOBAL] = original_set_global_env
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -59,6 +103,3 @@ def span_exporter() -> Generator[InMemorySpanExporter, None, None]:
     exporter.clear()
     yield exporter
     exporter.clear()
-
-
-__all__ = ["span_exporter"]

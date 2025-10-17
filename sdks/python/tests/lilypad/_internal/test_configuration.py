@@ -1,16 +1,20 @@
 """Tests for configuration helpers that wire up tracing."""
 
 import logging
+import os
 from contextlib import contextmanager
 from typing import Generator, cast
 from unittest.mock import MagicMock, Mock, patch
 
 import pytest
 from opentelemetry import trace
+from opentelemetry.propagators.b3 import B3SingleFormat
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.trace import INVALID_SPAN_ID, INVALID_TRACE_ID, ProxyTracerProvider
+from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 from opentelemetry.util._once import Once
 
+from lilypad._internal.otel import propagation
 from lilypad._internal.client import close_cached_clients
 from lilypad._internal.configuration import CryptoIdGenerator, configure
 from lilypad._internal.otel.exporters.constants import (
@@ -18,16 +22,19 @@ from lilypad._internal.otel.exporters.constants import (
     DEFAULT_TIMEOUT,
 )
 from lilypad._internal.otel.exporters.processors import LilypadSpanProcessor
+from lilypad._internal.otel.propagation import PropagatorFormat
 from lilypad._internal.settings import settings
+from .otel.conftest import PROPAGATOR_FORMATS
 
 
 @pytest.fixture(autouse=True)
 def clear_logger_handlers() -> Generator[None, None, None]:
     """Clear logger handlers after each test to prevent pollution."""
-    yield
     logger = logging.getLogger("lilypad")
+    original_level = logger.level
+    yield
     logger.handlers.clear()
-    logger.setLevel(logging.WARNING)
+    logger.setLevel(original_level)
 
 
 def _shutdown_span_processors(provider: TracerProvider | ProxyTracerProvider) -> None:
@@ -229,3 +236,44 @@ def test_configure_defaults_from_zero_values() -> None:
         assert exporter.max_retry_attempts == DEFAULT_MAX_RETRY_ATTEMPTS
         _shutdown_span_processors(cast(ProxyTracerProvider, provider))
     close_cached_clients()
+
+
+@pytest.mark.parametrize(
+    "propagator_format",
+    PROPAGATOR_FORMATS,
+)
+def test_configure_with_propagator(propagator_format: PropagatorFormat) -> None:
+    """Set up propagator via environment variable."""
+    propagation._PROPAGATOR = None
+    os.environ["LILYPAD_PROPAGATOR"] = propagator_format
+
+    result = propagation.get_propagator()
+
+    assert propagation._PROPAGATOR is not None
+    assert result is propagation._PROPAGATOR
+
+
+def test_propagator_initializes_on_demand() -> None:
+    """Propagator is initialized when get_propagator() is called, not during configure()."""
+    propagation._PROPAGATOR = None
+    os.environ["LILYPAD_PROPAGATOR"] = "tracecontext"
+
+    configure()
+    assert propagation._PROPAGATOR is None
+
+    result = propagation.get_propagator()
+    assert propagation._PROPAGATOR is not None
+    assert result is propagation._PROPAGATOR
+
+
+def test_propagator_reconfiguration() -> None:
+    """Reconfigure propagator by changing environment variable and resetting singleton."""
+    propagation._PROPAGATOR = None
+    os.environ["LILYPAD_PROPAGATOR"] = "tracecontext"
+    result = propagation.get_propagator()
+    assert isinstance(result._propagator, TraceContextTextMapPropagator)
+
+    propagation._PROPAGATOR = None
+    os.environ["LILYPAD_PROPAGATOR"] = "b3"
+    result = propagation.get_propagator()
+    assert isinstance(result._propagator, B3SingleFormat)
