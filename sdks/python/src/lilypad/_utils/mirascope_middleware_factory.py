@@ -12,11 +12,20 @@ from contextlib import AbstractContextManager, contextmanager
 from collections.abc import Callable, Awaitable, Generator, AsyncGenerator
 
 from pydantic import BaseModel
-from mirascope.core.base._utils import fn_is_async
-from mirascope.core.base.stream import BaseStream
-from mirascope.core.base.call_response import BaseCallResponse
-from mirascope.core.base._utils._base_type import BaseType
-from mirascope.core.base.structured_stream import BaseStructuredStream
+
+try:
+    from mirascope.core.base._utils import fn_is_async
+    from mirascope.core.base.stream import BaseStream
+    from mirascope.core.base.call_response import BaseCallResponse
+    from mirascope.core.base._utils._base_type import BaseType
+    from mirascope.core.base.structured_stream import BaseStructuredStream
+
+    MIRASCOPE_V2_AVAILABLE = False
+    V2_Call = object()
+except ImportError:
+    MIRASCOPE_V2_AVAILABLE = True
+    fn_is_async = BaseStream = BaseCallResponse = BaseType = BaseStructuredStream = None  # type: ignore
+
 
 _BaseCallResponseT = TypeVar("_BaseCallResponseT", bound=BaseCallResponse)
 _BaseStructuredStreamT = TypeVar("_BaseStructuredStreamT", bound=BaseStructuredStream)

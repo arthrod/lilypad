@@ -27,6 +27,7 @@ from pydantic import BaseModel
 from opentelemetry.trace import format_span_id, get_tracer_provider, TracerProvider
 from opentelemetry.util.types import AttributeValue
 
+from ._utils.middleware import warn_mirascope_unavailable, is_v2_call
 from .spans import Span
 from ._utils import (
     Closure,
@@ -861,6 +862,10 @@ def trace(
         | Callable[_P, _R]
         | Callable[_P, Coroutine[Any, Any, _R]],
     ) -> Callable[_P, _R] | Callable[_P, Coroutine[Any, Any, _R]]:
+        if is_v2_call(fn):
+            warn_mirascope_unavailable()
+            return fn  # type: ignore
+
         is_mirascope_call = hasattr(fn, "__mirascope_call__")
         prompt_template = (
             fn._prompt_template if hasattr(fn, "_prompt_template") else ""  # pyright: ignore[reportFunctionMemberAccess]

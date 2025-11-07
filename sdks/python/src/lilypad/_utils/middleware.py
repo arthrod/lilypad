@@ -12,11 +12,25 @@ from collections.abc import Callable, Generator
 
 import orjson
 from pydantic import BaseModel
-from mirascope.core import base as mb
 from opentelemetry.trace import Span, Status, StatusCode, SpanContext, get_tracer
-from .mirascope_middleware_factory import middleware_factory
+from .mirascope_middleware_factory import middleware_factory, MIRASCOPE_V2_AVAILABLE
 from opentelemetry.util.types import AttributeValue
-from mirascope.integrations._middleware_factory import SyncFunc, AsyncFunc
+
+try:
+    from mirascope.core import base as mb
+    from mirascope.integrations._middleware_factory import SyncFunc, AsyncFunc
+
+    def is_v2_call(_: Callable) -> bool:
+        return False
+except ImportError:
+    from mirascope.llm.calls import Call
+
+    def is_v2_call(fn: Callable) -> bool:
+        return isinstance(fn, Call)
+
+    mb = None  # type: ignore
+    SyncFunc = Callable  # type: ignore
+    AsyncFunc = Callable  # type: ignore
 
 from .json import json_dumps, fast_jsonable
 from .settings import get_settings
@@ -43,6 +57,8 @@ except ImportError:
 
 
 logger = logging.getLogger(__name__)
+
+_mirascope_warning_shown = False
 
 
 class AsyncCompatibleSpanWrapper:
@@ -356,6 +372,17 @@ async def _handle_error_async(error: Exception, fn: SyncFunc | AsyncFunc, span: 
     _handle_error(error, fn, span)
 
 
+def warn_mirascope_unavailable() -> None:
+    """Warn once that Mirascope v1 is not available."""
+    global _mirascope_warning_shown
+    if not _mirascope_warning_shown:
+        logger.warning(
+            "Mirascope v1 is not available. Mirascope call instrumentation will be skipped. "
+            "To enable Mirascope instrumentation, install Mirascope v1: pip install 'mirascope=<2.0.0'"
+        )
+        _mirascope_warning_shown = True
+
+
 def create_mirascope_middleware(
     function: FunctionPublic | None,
     arg_types: ArgTypes,
@@ -368,6 +395,14 @@ def create_mirascope_middleware(
     decorator_tags: list[str] | None = None,
 ) -> Callable[[Callable[_P, _R]], Callable[_P, _R]]:
     """Creates the middleware decorator for a Lilypad/Mirascope function."""
+    if MIRASCOPE_V2_AVAILABLE:
+        warn_mirascope_unavailable()
+
+        def noop_decorator(fn: Callable[_P, _R]) -> Callable[_P, _R]:
+            return fn
+
+        return noop_decorator
+
     cm_callable: Callable[[SyncFunc | AsyncFunc], _GeneratorContextManager[Span]] = _get_custom_context_manager(
         function,
         arg_types,
