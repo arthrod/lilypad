@@ -1,3 +1,5 @@
+import importlib
+import sys
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -15,6 +17,7 @@ from lilypad._utils.mirascope_middleware_factory import (
     default_context_manager,
     middleware_factory,
 )
+from lilypad._utils import mirascope_middleware_factory
 
 
 def test_default_context_manager() -> None:
@@ -1308,3 +1311,37 @@ async def test_middleware_factory_structured_stream_error_no_handler_async() -> 
             chunks.append(chunk)
 
     assert chunks == ["chunk1"]
+
+
+def test_mirascope_middleware_factory_import_error_branch() -> None:
+    """Test mirascope_middleware_factory ImportError branch when v1 is not available."""
+    with patch.dict(
+        sys.modules,
+        {
+            "mirascope.core.base._utils": None,
+            "mirascope.core.base.stream": None,
+            "mirascope.core.base.call_response": None,
+            "mirascope.core.base._utils._base_type": None,
+            "mirascope.core.base.structured_stream": None,
+        },
+    ):
+        try:
+            importlib.reload(mirascope_middleware_factory)
+
+            from lilypad._utils.mirascope_middleware_factory import (
+                MIRASCOPE_V2_AVAILABLE,
+                fn_is_async,
+                BaseStream,
+                BaseCallResponse,
+                BaseType,
+                BaseStructuredStream,
+            )
+
+            assert MIRASCOPE_V2_AVAILABLE is True
+            assert fn_is_async is None
+            assert BaseStream is None
+            assert BaseCallResponse is None
+            assert BaseType is None
+            assert BaseStructuredStream is None
+        finally:
+            importlib.reload(mirascope_middleware_factory)

@@ -2834,3 +2834,67 @@ def test_sync_trace_versioning_automatic_mixed_exceptions():
 
             mock_logger.error.assert_called_once()
             assert "Failed to connect to Lilypad server for versioning" in mock_logger.error.call_args[0][0]
+
+
+def test_trace_decorator_with_v2_call_returns_fn_unchanged() -> None:
+    """Test @trace decorator returns function unchanged when v2 Call is detected."""
+    mock_v2_call = Mock()
+    mock_v2_call.__name__ = "mock_call"
+
+    with (
+        patch("lilypad.traces.is_v2_call", return_value=True),
+        patch("lilypad.traces.warn_mirascope_unavailable"),
+    ):
+        decorated = trace()(mock_v2_call)
+
+        assert decorated is mock_v2_call
+
+
+def test_trace_decorator_with_v2_call_warns() -> None:
+    """Test @trace decorator warns when v2 Call is detected."""
+    mock_v2_call = Mock()
+    mock_v2_call.__name__ = "mock_call"
+
+    with (
+        patch("lilypad.traces.is_v2_call", return_value=True),
+        patch("lilypad.traces.warn_mirascope_unavailable") as mock_warn,
+    ):
+        trace()(mock_v2_call)
+
+        mock_warn.assert_called_once()
+
+
+def test_trace_decorator_with_v2_call_skips_processing() -> None:
+    """Test @trace decorator skips all processing when v2 Call is detected."""
+    mock_v2_call = Mock()
+    mock_v2_call.__name__ = "mock_call"
+
+    with (
+        patch("lilypad.traces.is_v2_call", return_value=True),
+        patch("lilypad.traces.warn_mirascope_unavailable"),
+        patch("lilypad.traces.get_signature") as mock_get_sig,
+    ):
+        decorated = trace()(mock_v2_call)
+
+        mock_get_sig.assert_not_called()
+
+        assert decorated is mock_v2_call
+
+
+def test_trace_decorator_with_regular_function_processes_normally() -> None:
+    """Test @trace decorator processes regular functions normally (not v2)."""
+
+    def regular_function(x: int) -> int:
+        return x * 2
+
+    with (
+        patch("lilypad.traces.is_v2_call", return_value=False),
+        patch("lilypad.traces.warn_mirascope_unavailable") as mock_warn,
+    ):
+        decorated = trace()(regular_function)
+
+        mock_warn.assert_not_called()
+
+        assert decorated is not regular_function
+
+        assert callable(decorated)

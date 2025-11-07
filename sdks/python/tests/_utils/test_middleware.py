@@ -1,7 +1,9 @@
 """Tests for the middleware module in the _utils package."""
 
 import base64
+import importlib
 import json
+import sys
 from io import BytesIO
 from uuid import UUID, uuid4
 from unittest.mock import MagicMock, patch
@@ -29,6 +31,8 @@ from lilypad._utils.middleware import (
     create_mirascope_middleware,
     _set_call_response_attributes,
     _set_response_model_attributes,
+    is_v2_call,
+    warn_mirascope_unavailable,
 )
 from lilypad.generated.types.function_public import FunctionPublic
 
@@ -1209,3 +1213,117 @@ def test_set_response_model_attributes_with_none_span():
     _set_response_model_attributes(mock_result, None, "test")
 
     # No assertions needed - just verifying it doesn't raise
+
+
+def test_is_v2_call_with_regular_function() -> None:
+    """Test is_v2_call returns False for regular Python functions."""
+
+    def regular_function() -> str:
+        return "test"
+
+    assert is_v2_call(regular_function) is False
+
+
+def test_is_v2_call_with_v1_mirascope_function() -> None:
+    """Test is_v2_call returns False for Mirascope v1 decorated functions."""
+    mock_fn = MagicMock()
+    mock_fn.__mirascope_call__ = True
+
+    assert is_v2_call(mock_fn) is False
+
+
+def test_warn_mirascope_unavailable_warns_once() -> None:
+    """Test warn_mirascope_unavailable only warns once using global flag."""
+    original_flag = middleware._mirascope_warning_shown
+    middleware._mirascope_warning_shown = False
+
+    try:
+        with patch.object(middleware.logger, "warning") as mock_warning:
+            warn_mirascope_unavailable()
+            assert mock_warning.call_count == 1
+
+            warn_mirascope_unavailable()
+            assert mock_warning.call_count == 1
+
+            warn_mirascope_unavailable()
+            assert mock_warning.call_count == 1
+    finally:
+        middleware._mirascope_warning_shown = original_flag
+
+
+def test_warn_mirascope_unavailable_message_content() -> None:
+    """Test warn_mirascope_unavailable has correct warning message."""
+    original_flag = middleware._mirascope_warning_shown
+    middleware._mirascope_warning_shown = False
+
+    try:
+        with patch.object(middleware.logger, "warning") as mock_warning:
+            warn_mirascope_unavailable()
+
+            mock_warning.assert_called_once()
+            warning_message: str = mock_warning.call_args[0][0]
+            assert "Mirascope v1 is not available" in warning_message
+            assert "instrumentation will be skipped" in warning_message
+    finally:
+        middleware._mirascope_warning_shown = original_flag
+
+
+def test_create_mirascope_middleware_with_v2_available() -> None:
+    """Test create_mirascope_middleware returns noop decorator when v2 is available."""
+    original_flag = middleware._mirascope_warning_shown
+    middleware._mirascope_warning_shown = False
+
+    try:
+        with (
+            patch("lilypad._utils.middleware.MIRASCOPE_V2_AVAILABLE", True),
+            patch.object(middleware.logger, "warning") as mock_warning,
+        ):
+            decorator = create_mirascope_middleware(
+                function=None,
+                arg_types={},
+                arg_values={},
+                is_async=False,
+            )
+
+            mock_fn = MagicMock()
+            result = decorator(mock_fn)
+
+            assert result is mock_fn
+            mock_warning.assert_called_once()
+    finally:
+        middleware._mirascope_warning_shown = original_flag
+
+
+def test_middleware_import_error_branch() -> None:
+    """Test middleware ImportError branch when v1 is not available."""
+    mock_call_class = type("Call", (), {})
+
+    with (
+        patch.dict(
+            sys.modules,
+            {
+                "mirascope.core": None,
+                "mirascope.core.base": None,
+                "mirascope.integrations._middleware_factory": None,
+                "mirascope.llm.calls": MagicMock(Call=mock_call_class),
+            },
+        ),
+    ):
+        try:
+            importlib.reload(middleware)
+
+            from lilypad._utils.middleware import is_v2_call, mb, SyncFunc, AsyncFunc
+
+            mock_v2_call = mock_call_class()
+            assert is_v2_call(mock_v2_call) is True
+
+            def regular_fn() -> None:
+                pass
+
+            assert is_v2_call(regular_fn) is False
+
+            assert mb is None
+            assert SyncFunc is not None
+            assert AsyncFunc is not None
+        finally:
+            importlib.reload(middleware)
