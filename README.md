@@ -14,6 +14,17 @@
 
 ---
 
+> [!CAUTION]
+> Lilypad is now deprecated after the GA release of Mirascope `v2` and Mirascope Cloud + Router.
+>
+> The new `mirascope.ops` module supports a significantly improved OTEL compliant Python SDK for instrumentation, and Mirascope Cloud offers a backend solution for that OTEL data.
+> If you're looking for such tooling, we recommend checking out what we've build over in [`Mirascope/mirascope`](https://github.com/Mirascope/mirascope).
+> You can find the full documentation here: https://mirascope.com/docs
+>
+> Lilypad will remain open-source and available for use, but we will no longer be spending cycles maintaining it as our core focus will be on all things Mirascope.
+>
+> If you have any questions, reach out in [our discord](https://mirascope.com/discord-invite)!
+
 An open-source LLM engineering platform built on these principles:
 
 - Building with LLMs introduces non-determinisim to your code, which requires...
